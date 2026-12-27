@@ -174,12 +174,10 @@ these are clean probability samples.
 
 - **97 admin-1 regions have ≥1 usable pfhrp2 prevalence survey.**
 - Pf7 contributes genomic coverage for **95 admin-1 regions**.
-- **Only 19 regions have both** — Ghana ×5, Colombia ×3, India ×2, Mali ×2, plus Benin
-  Atlantique, Myanmar Kachin, Peru Loreto, Senegal Dakar, Sudan Khartoum, Tanzania Tanga,
-  Vietnam Gia Lai. (Lower bound: 34 of Pf7's 95 admin-1 names need fuzzy or coordinate
-  reconciliation against Natural Earth — e.g. `Kilifi`, `Quang Nam`, `Nzerekore` — so the true
-  overlap is ≥19 and will rise slightly after Phase 1 name reconciliation.)
-- **Union of regions with any usable evidence: ~173.**
+- **Only 24 regions have both.** (First measured as ≥19 by exact name match alone; the
+  implemented pipeline adds slug matching and admin-1 centroid fallback, which resolves Pf7's
+  34 vocabulary mismatches — `Kilifi`, `Quang Nam`, `Nzerekore` — and raises the overlap to 24.)
+- **Union of regions with any usable evidence: 171.**
 
 **This near-disjointness is a headline product finding, not a data-cleaning nuisance.** Prevalence
 evidence and genomic surveillance capacity are concentrated in *different places*. Roughly 80% of
