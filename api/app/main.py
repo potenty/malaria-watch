@@ -12,9 +12,15 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import gaps as gaps_module
 from . import layers
+from . import sampling_api
 from .models import (
     Alert,
+    AllocationResponse,
     GapsResponse,
+    SamplingObjective,
+    SamplingStrategy,
+    ScenarioComparison,
+    ScenarioConfig,
     Estimate,
     EvidenceTimelinePoint,
     Gene,
@@ -370,6 +376,46 @@ def gaps(
     return gaps_module.build_gaps(
         gene=gene, overrides=overrides, limit=limit, gap_type=gap_type
     )
+
+
+@app.get("/api/sampling/allocate", response_model=AllocationResponse)
+def sampling_allocate(
+    budget: int = Query(500, ge=0, le=50_000),
+    gene: Gene = "pfhrp2",
+    strategy: SamplingStrategy = "adaptive",
+    objective: SamplingObjective = "decision",
+    country: str | None = None,
+    gap_type: str | None = None,
+    min_batch: int | None = Query(None, ge=1, le=5_000),
+    region_cap: int | None = Query(None, ge=25, le=10_000),
+    seed: int = 0,
+) -> AllocationResponse:
+    """Allocate a hypothetical sampling budget and compare against the baselines.
+
+    Results are model-based expectations under stated assumptions, not
+    predictions of field outcomes.
+    """
+    return sampling_api.build_allocation(
+        budget=budget,
+        gene=gene,
+        strategy=strategy,
+        objective=objective,
+        country=country,
+        gap_type=gap_type,
+        min_batch=min_batch,
+        region_cap=region_cap,
+        seed=seed,
+    )
+
+
+@app.post("/api/scenarios/compare", response_model=ScenarioComparison)
+def scenarios_compare(configs: list[ScenarioConfig]) -> ScenarioComparison:
+    """Compare several hypothetical surveillance configurations side by side."""
+    if not configs:
+        raise HTTPException(status_code=422, detail="At least one scenario is required")
+    if len(configs) > 6:
+        raise HTTPException(status_code=422, detail="At most six scenarios per request")
+    return sampling_api.build_scenarios(configs)
 
 
 @app.get("/api/alerts", response_model=list[Alert])

@@ -315,3 +315,107 @@ class GapsResponse(BaseModel):
     gap_types: list[GapTypeSummary]
     regions: list[GapRegion]
     notes: list[str]
+
+
+# --- adaptive sampling ----------------------------------------------------
+
+SamplingStrategy = Literal[
+    "adaptive", "random", "prevalence_proportional", "coverage_based", "uniform"
+]
+SamplingObjective = Literal["variance", "entropy", "decision"]
+
+
+class Recommendation(BaseModel):
+    """One recommended sampling location, with its full justification."""
+
+    region_id: str
+    country: str
+    admin1: str
+    centroid_lat: float
+    centroid_lon: float
+    samples_allocated: int
+    gap_type: GapType
+
+    expected_information_gain: float = Field(
+        description="Expected gain under the chosen objective. A model-based expectation."
+    )
+    expected_ci_width_before: float
+    expected_ci_width_after: float
+    expected_ci_narrowing: float
+    misclassification_before: float
+    expected_misclassification_after: float
+
+    posterior_mean: float | None
+    p_above_threshold: float | None
+    n_existing_tested: float
+    n_genomic_samples: int
+    priority_score: float
+    reason: str
+
+
+class StrategyOutcome(BaseModel):
+    strategy: SamplingStrategy
+    label: str
+    description: str
+    total_expected_gain: float
+    mean_ci_width_before: float
+    mean_ci_width_after: float
+    mean_ci_narrowing: float
+    mean_misclassification_before: float
+    mean_misclassification_after: float
+    expected_regions_resolved: float = Field(
+        description=(
+            "Expected number of regions this allocation MOVES into a resolved state "
+            "against the 5% threshold, relative to no additional sampling."
+        )
+    )
+    regions_already_resolved: float = 0.0
+    regions_sampled: float
+    samples_allocated: float
+
+
+class AllocationResponse(BaseModel):
+    kind: ValueKind = "projection"
+    hypothetical: bool = True
+    gene: Gene
+    budget: int
+    objective: SamplingObjective
+    objective_label: str
+    strategy: SamplingStrategy
+    min_batch_per_region: int
+    region_cap: int
+    batch_size: int
+    candidates_considered: int
+
+    recommendations: list[Recommendation]
+    comparison: list[StrategyOutcome]
+    adaptive_advantage: dict[str, float]
+    assumptions: list[str]
+    caveats: list[str]
+
+
+class ScenarioConfig(BaseModel):
+    name: str | None = None
+    budget: int = Field(500, ge=0, le=50_000)
+    gene: Gene = "pfhrp2"
+    strategy: SamplingStrategy = "adaptive"
+    objective: SamplingObjective = "decision"
+    country: str | None = None
+    gap_type: GapType | None = None
+    min_batch_per_region: int | None = None
+    region_cap: int | None = None
+
+
+class ScenarioOutcome(BaseModel):
+    name: str
+    config: ScenarioConfig
+    outcome: StrategyOutcome
+    top_regions: list[Recommendation]
+
+
+class ScenarioComparison(BaseModel):
+    kind: ValueKind = "projection"
+    hypothetical: bool = True
+    scenarios: list[ScenarioOutcome]
+    tradeoffs: list[str]
+    caveats: list[str]
