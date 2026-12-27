@@ -17,9 +17,30 @@ Built for the Hack the Cure hackathon.
 
 ## Status
 
-**Phase 1 (architecture & data feasibility) complete.** Datasets downloaded, schemas verified by
-profiling the actual files, feasibility and data-dictionary written, architecture and data model
-proposed. Implementation has not started.
+**Phases 1–2 complete.** The pipeline, API and application foundation are built and running on real
+data. Phases 3–5 (gap prioritisation, adaptive sampling, validation) are specified but not
+implemented; their pages state what they will do and deliberately show no numbers.
+
+| Built | |
+|---|---|
+| `pipeline/` | Ingestion, admin-1 geolocation, Beta-Binomial estimation with cluster and recency adjustment, reproducibility manifest. 25 tests on the integrity rules. |
+| `api/` | FastAPI with typed responses: meta, regions, region dossiers, seven map layers, rule-based alerts. |
+| `web/` | Next.js dashboard with the interactive MapLibre map, region explorer and per-region dossiers, plus methods and provenance. |
+
+## Running it
+
+```bash
+# one-time: build the processed dataset from data/raw
+.venv/bin/python -m pipeline.malariawatch.cli
+
+# API on :8000
+.venv/bin/python -m uvicorn api.app.main:app --port 8000
+
+# web on :3000
+cd web && NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
+```
+
+Tests: `cd pipeline && ../.venv/bin/python -m pytest`
 
 | Document | Contents |
 |---|---|
@@ -82,9 +103,25 @@ api/             FastAPI — typed Pydantic responses, all scientific computatio
 web/             Next.js + TypeScript + Tailwind + MapLibre GL + Plotly — rendering only
 ```
 
-Planned surfaces: Global Intelligence Dashboard, Regional Intelligence, Surveillance Gap
-Identification, Adaptive Sampling Engine, Scenario Laboratory, Validation & Evidence Center,
-Methods & Provenance. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Surfaces: Global Intelligence Dashboard, Regional Intelligence, Methods & Provenance (built);
+Surveillance Gap Identification, Adaptive Sampling Engine, Scenario Laboratory, Validation &
+Evidence Center (specified, not built). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## What the data says
+
+From the built pipeline, not from hand-written copy:
+
+- **Prevalence evidence and genomic surveillance barely overlap.** 97 admin-1 regions have a usable
+  prevalence survey and 95 have genomic sampling, but only **24 have both**.
+- **120 of 203 regions have insufficient evidence** to estimate pfhrp2 prevalence. They render in a
+  neutral hatch labelled "insufficient evidence — not low risk", never on the signal ramp.
+- **A third of pfhrp2 genotype calls never resolved** (5,168 of 16,203), and none is counted as an
+  intact gene.
+- **The evidence is ageing**: usable surveys have a median year of 2013, with only 2 from 2021 or
+  later. Estimates are recency-discounted, which widens their intervals rather than hiding it.
+- Highest-signal regions — Djibouti 73%, Oromiya (Ethiopia) 51%, Loreto (Peru) 55%, Acre (Brazil)
+  53% — match the pfhrp2-deletion hotspots reported in the literature, which is a useful check that
+  the pipeline is behaving.
 
 ---
 
