@@ -1,18 +1,26 @@
-import { PhasePlaceholder } from "@/components/phase-placeholder";
+import { SamplingEngine } from "@/components/sampling-engine";
+import { getAllocation } from "@/lib/api";
 
-export default function SamplingPage() {
+export const revalidate = 300;
+
+export default async function SamplingPage() {
+  const allocation = await getAllocation(900, "pfhrp2");
+
   return (
-    <PhasePlaceholder
-      title="Adaptive sampling engine"
-      phase="Phase 4"
-      summary="Given a hypothetical sampling budget, where would additional genomic sampling buy the most information — and how does that compare with simpler allocation rules?"
-      planned={[
-        "Expected information gain computed exactly under the Beta-Binomial predictive distribution: expected reduction in posterior variance, in entropy, and in threshold-misclassification probability.",
-        "Greedy marginal-gain allocation over a budget, subject to a minimum viable batch per site and per-region capacity caps.",
-        "Four baselines for comparison: random, prevalence-proportional, coverage-based, and uniform.",
-        "Per-recommendation reasoning: samples allocated, expected information gain, expected narrowing of the credible interval, and why the region was selected.",
-        "Results labelled as model-based expectations under stated assumptions, never as predicted field outcomes.",
-      ]}
-    />
+    <div className="mx-auto max-w-[1400px] px-5 py-6 lg:px-8">
+      <header className="mb-5">
+        <h1 className="text-[20px] font-semibold tracking-tight text-ink">
+          Adaptive sampling engine
+        </h1>
+        <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-ink-dim">
+          Given a hypothetical sampling budget, where would additional genomic
+          sampling buy the most information — and does targeting actually beat
+          simpler allocation rules? Expected gains are computed exactly under the
+          Beta-Binomial predictive distribution, not simulated.
+        </p>
+      </header>
+
+      <SamplingEngine initial={allocation} />
+    </div>
   );
 }

@@ -17,15 +17,25 @@ Built for the Hack the Cure hackathon.
 
 ## Status
 
-**Phases 1–2 complete.** The pipeline, API and application foundation are built and running on real
-data. Phases 3–5 (gap prioritisation, adaptive sampling, validation) are specified but not
-implemented; their pages state what they will do and deliberately show no numbers.
+**Phases 1–4 complete.** The pipeline, API, application, gap prioritisation and adaptive sampling
+engine are built and running on real data. Phase 5 (retrospective validation) is specified but not
+implemented; its page states what it will do and deliberately shows no numbers.
 
 | Built | |
 |---|---|
 | `pipeline/` | Ingestion, admin-1 geolocation, Beta-Binomial estimation with cluster and recency adjustment, reproducibility manifest. 25 tests on the integrity rules. |
 | `api/` | FastAPI with typed responses: meta, regions, region dossiers, seven map layers, rule-based alerts. |
-| `web/` | Next.js dashboard with the interactive MapLibre map, region explorer and per-region dossiers, plus methods and provenance. |
+| `web/` | Next.js dashboard with the interactive MapLibre map, region explorer and per-region dossiers, gap prioritisation with live weight controls, the sampling engine, the scenario laboratory, and methods and provenance. |
+
+Gap prioritisation decomposes every score into named components with published formulas and the
+data behind each value, and reports gap *type* — which evidence streams reach a region — as a
+categorical finding alongside it. The child-burden component is pluggable and defaults to weight 0.
+
+The sampling engine computes expected information gain exactly under the Beta-Binomial predictive
+distribution against four baselines. An honest result: the adaptive strategy leads on expected
+misclassification at every budget and on its own objective by 4.1x falling to 1.1x as budget grows,
+but it does **not** lead on the count of regions tipped over the resolution line, where baselines
+that spread effort more thinly sometimes win. Both metrics are shown.
 
 ## Running it
 

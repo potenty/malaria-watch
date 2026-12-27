@@ -39,3 +39,34 @@ export { BASE as API_BASE };
 
 export const getGaps = (gene: Gene = "pfhrp2") =>
   get<import("./types").GapsResponse>(`/api/gaps?gene=${gene}`);
+
+export const getAllocation = (budget = 900, gene: Gene = "pfhrp2") =>
+  get<import("./types").AllocationResponse>(
+    `/api/sampling/allocate?budget=${budget}&gene=${gene}`,
+  );
+
+export async function getDefaultScenarios() {
+  const res = await fetch(`${BASE}/api/scenarios/compare`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify([
+      {
+        name: "Adaptive, resolve threshold",
+        budget: 1500,
+        gene: "pfhrp2",
+        strategy: "adaptive",
+        objective: "decision",
+      },
+      {
+        name: "Random baseline",
+        budget: 1500,
+        gene: "pfhrp2",
+        strategy: "random",
+        objective: "decision",
+      },
+    ]),
+    next: { revalidate: 300 },
+  });
+  if (!res.ok) throw new Error(`Scenarios failed: ${res.status}`);
+  return res.json() as Promise<import("./types").ScenarioComparison>;
+}

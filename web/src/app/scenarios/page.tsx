@@ -1,17 +1,26 @@
-import { PhasePlaceholder } from "@/components/phase-placeholder";
+import { ScenarioLab } from "@/components/scenario-lab";
+import { getDefaultScenarios } from "@/lib/api";
 
-export default function ScenariosPage() {
+export const revalidate = 300;
+
+export default async function ScenariosPage() {
+  const initial = await getDefaultScenarios();
+
   return (
-    <PhasePlaceholder
-      title="Scenario laboratory"
-      phase="Phase 4"
-      summary="Vary the budget, geographic focus, target gene, allocation strategy, constraints and optimisation objective, then compare the consequences side by side."
-      planned={[
-        "Configurable scenarios across budget, geography, gene, strategy, sampling constraints and objective.",
-        "Side-by-side comparison of surveillance coverage and estimated uncertainty under each configuration.",
-        "Explicit trade-off explanations rather than a single ranked winner.",
-        "Every scenario banner-labelled as hypothetical.",
-      ]}
-    />
+    <div className="mx-auto max-w-[1400px] px-5 py-6 lg:px-8">
+      <header className="mb-5">
+        <h1 className="text-[20px] font-semibold tracking-tight text-ink">
+          Scenario laboratory
+        </h1>
+        <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-ink-dim">
+          Vary the budget, target gene, allocation strategy, optimisation
+          objective and geographic focus, then compare the consequences side by
+          side. The point is not to find a winner but to see what each choice
+          trades away.
+        </p>
+      </header>
+
+      <ScenarioLab initial={initial} />
+    </div>
   );
 }

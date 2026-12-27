@@ -251,3 +251,95 @@ export interface GapsResponse {
   regions: GapRegion[];
   notes: string[];
 }
+
+export type SamplingStrategy =
+  | "adaptive"
+  | "random"
+  | "prevalence_proportional"
+  | "coverage_based"
+  | "uniform";
+export type SamplingObjective = "variance" | "entropy" | "decision";
+
+export interface Recommendation {
+  region_id: string;
+  country: string;
+  admin1: string;
+  centroid_lat: number;
+  centroid_lon: number;
+  samples_allocated: number;
+  gap_type: GapType;
+  expected_information_gain: number;
+  expected_ci_width_before: number;
+  expected_ci_width_after: number;
+  expected_ci_narrowing: number;
+  misclassification_before: number;
+  expected_misclassification_after: number;
+  posterior_mean: number | null;
+  p_above_threshold: number | null;
+  n_existing_tested: number;
+  n_genomic_samples: number;
+  priority_score: number;
+  reason: string;
+}
+
+export interface StrategyOutcome {
+  strategy: SamplingStrategy;
+  label: string;
+  description: string;
+  total_expected_gain: number;
+  mean_ci_width_before: number;
+  mean_ci_width_after: number;
+  mean_ci_narrowing: number;
+  mean_misclassification_before: number;
+  mean_misclassification_after: number;
+  expected_regions_resolved: number;
+  regions_already_resolved: number;
+  regions_sampled: number;
+  samples_allocated: number;
+}
+
+export interface AllocationResponse {
+  kind: ValueKind;
+  hypothetical: boolean;
+  gene: Gene;
+  budget: number;
+  objective: SamplingObjective;
+  objective_label: string;
+  strategy: SamplingStrategy;
+  min_batch_per_region: number;
+  region_cap: number;
+  batch_size: number;
+  candidates_considered: number;
+  recommendations: Recommendation[];
+  comparison: StrategyOutcome[];
+  adaptive_advantage: Record<string, number>;
+  assumptions: string[];
+  caveats: string[];
+}
+
+export interface ScenarioConfig {
+  name?: string | null;
+  budget: number;
+  gene: Gene;
+  strategy: SamplingStrategy;
+  objective: SamplingObjective;
+  country?: string | null;
+  gap_type?: GapType | null;
+  min_batch_per_region?: number | null;
+  region_cap?: number | null;
+}
+
+export interface ScenarioOutcome {
+  name: string;
+  config: ScenarioConfig;
+  outcome: StrategyOutcome;
+  top_regions: Recommendation[];
+}
+
+export interface ScenarioComparison {
+  kind: ValueKind;
+  hypothetical: boolean;
+  scenarios: ScenarioOutcome[];
+  tradeoffs: string[];
+  caveats: string[];
+}
