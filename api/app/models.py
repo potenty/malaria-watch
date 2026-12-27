@@ -1,0 +1,227 @@
+"""Typed API responses.
+
+Every numeric payload carries a ``kind`` so the frontend cannot render a model
+output as a measurement, and a ``provenance`` block so every number on screen
+traces to its source and snapshot.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Gene = Literal["pfhrp2", "pfhrp3", "dual"]
+Stream = Literal["who_mtm", "pf7"]
+ValueKind = Literal["observed", "estimate", "projection"]
+EvidenceClass = Literal[
+    "sufficient", "limited", "insufficient_evidence", "detection_only"
+]
+MapLayer = Literal[
+    "pfhrp2",
+    "pfhrp3",
+    "dual",
+    "sample_density",
+    "coverage",
+    "uncertainty",
+    "coverage_mismatch",
+]
+
+
+class Provenance(BaseModel):
+    """Where a figure came from."""
+
+    stream: Stream
+    source: str
+    snapshot: str
+    citation_url: str | None = None
+
+
+class SourceSummary(BaseModel):
+    stream: Stream
+    label: str
+    snapshot: str
+    role: str
+    note: str | None = None
+
+
+class Meta(BaseModel):
+    """Dataset inventory and the counters behind the dashboard headline."""
+
+    generated_at: str
+    pipeline_git_sha: str | None
+    sources: list[SourceSummary]
+    parameters: dict[str, float | int | str]
+
+    total_genomic_samples: int
+    total_callable_calls: dict[Gene, int]
+    total_uncallable_calls: dict[Gene, int]
+    total_survey_tests: int
+    total_survey_deletions: int
+
+    regions_total: int
+    regions_with_survey_evidence: int
+    regions_with_genomic_samples: int
+    regions_with_both: int
+    regions_insufficient_evidence: int
+
+    regions_with_detections: dict[Gene, int]
+
+    usable_surveys: int
+    excluded_surveys: int
+    median_survey_year: float | None
+    surveys_since_2021: int
+
+    limitations: list[str]
+
+
+class Estimate(BaseModel):
+    """A prevalence estimate, or an explicit absence of one."""
+
+    gene: Gene
+    stream: Stream
+    kind: ValueKind
+
+    n: float
+    k: float
+    observed_frequency: float | None = Field(
+        None, description="k/n as measured. Observed, never a model output."
+    )
+
+    n_sites: int | None = None
+    n_surveys: int = 0
+    n_effective: float | None = Field(
+        None, description="Sample size after cluster and recency adjustment."
+    )
+    mean_survey_year: float | None = None
+
+    posterior_mean: float | None = Field(
+        None, description="Beta posterior mean. An estimate, not a measurement."
+    )
+    ci_lower: float | None = None
+    ci_upper: float | None = None
+    ci_width: float | None = None
+    p_above_threshold: float | None = Field(
+        None, description="P(prevalence > 5%), the WHO RDT-switch threshold."
+    )
+
+    posterior_mean_undiscounted: float | None = None
+    ci_lower_undiscounted: float | None = None
+    ci_upper_undiscounted: float | None = None
+
+    evidence_class: EvidenceClass
+    excluded_surveys: int = 0
+    exclusion_reason: str | None = None
+
+
+class Pf7Calls(BaseModel):
+    """Genomic surveillance coverage and callability. Never a prevalence."""
+
+    gene: Gene
+    n_samples: int
+    n_callable: int
+    n_nodel: int
+    n_del: int
+    n_uncallable: int
+    callability_rate: float | None
+    first_year: int | None
+    last_year: int | None
+    n_studies: int
+    ascertainment_caveat: str
+
+
+class Survey(BaseModel):
+    survey_id: str
+    study_id: str
+    gene: Gene
+    site_name: str | None
+    lat: float | None
+    lon: float | None
+    year_start: int | None
+    year_end: int | None
+    n_tested: int
+    n_deleted: int
+    observed_frequency: float | None
+    survey_type: str
+    patient_type: str
+    deletion_status: str
+    ascertainment_bias: str
+    include_in_prevalence: bool
+    exclusion_reason: str | None
+    citation: str | None
+    citation_url: str | None
+
+
+class RegionSummary(BaseModel):
+    region_id: str
+    iso3: str
+    country: str
+    admin1: str
+    centroid_lat: float
+    centroid_lon: float
+    has_survey_evidence: bool
+    has_genomic_samples: bool
+    estimate: Estimate | None = None
+    pf7: Pf7Calls | None = None
+
+
+class EvidenceTimelinePoint(BaseModel):
+    year: int
+    survey_tests: int
+    survey_deletions: int
+    genomic_samples: int
+    genomic_callable: int
+
+
+class RegionDetail(BaseModel):
+    region_id: str
+    iso3: str
+    country: str
+    admin1: str
+    centroid_lat: float
+    centroid_lon: float
+    area_km2: float
+
+    estimates: list[Estimate]
+    pf7: list[Pf7Calls]
+    surveys: list[Survey]
+    timeline: list[EvidenceTimelinePoint]
+    provenance: list[Provenance]
+    limitations: list[str]
+
+
+class MapFeatureValue(BaseModel):
+    region_id: str
+    value: float | None
+    evidence_class: EvidenceClass | None
+    kind: ValueKind
+    label: str
+    on_colour_ramp: bool = Field(
+        description=(
+            "False for insufficient-evidence and detection-only regions, which "
+            "must render as a neutral hatch rather than on the signal ramp."
+        )
+    )
+
+
+class MapLayerResponse(BaseModel):
+    layer: MapLayer
+    gene: Gene | None
+    title: str
+    description: str
+    unit: str
+    kind: ValueKind
+    values: list[MapFeatureValue]
+    legend_note: str
+
+
+class Alert(BaseModel):
+    """A rule-based alert. Never a fabricated or decorative notification."""
+
+    alert_id: str
+    severity: Literal["signal", "gap", "quality"]
+    region_id: str | None
+    title: str
+    detail: str
+    rule: str = Field(description="The rule that fired, stated explicitly.")
+    evidence: dict[str, float | int | str | None]
