@@ -1,10 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { KindTag, Panel, pct } from "@/components/primitives";
 import { HoverEvidence, StreamOverlap } from "@/components/visuals";
-import { RegionMap } from "@/components/map";
+import { RegionMap, type IsolateOverlay } from "@/components/map";
+import {
+  LinkedHoverProvider,
+  Reveal,
+  useLinkedHover,
+} from "@/components/linked-hover";
 import { getGaps, getLayer } from "@/lib/client-api";
 import type {
   EvidenceDetail,
@@ -17,8 +22,10 @@ import type {
  * The dashboard's working surface: weights on the left, the consequence of
  * changing them visible immediately as rows reorder and the map repaints.
  *
- * Re-ranking is animated with FLIP so that cause and effect is legible — a row
- * that moves is the whole point of the control.
+ * Hover is linked in both directions. The map and the list share one focus, so
+ * pointing at a region anywhere highlights it everywhere, dims the unrelated,
+ * and draws its neighbours. Re-ranking is animated with FLIP so that cause and
+ * effect is legible — a row that moves is the whole point of the control.
  */
 
 const COMPONENT_ORDER = [
@@ -31,6 +38,16 @@ const COMPONENT_ORDER = [
   "burden",
 ];
 
+const COMPONENT_COLOURS: Record<string, string> = {
+  uncertainty: "#22d3ee",
+  signal: "#f59e0b",
+  evidence_deficit: "#2dd4bf",
+  staleness: "#8b5cf6",
+  neighbourhood: "#0891b2",
+  callability_deficit: "#64748b",
+  burden: "#f97316",
+};
+
 /** Animate list reordering: record positions, then play the delta back. */
 function useFlip(keys: string[]) {
   const container = useRef<HTMLDivElement>(null);
@@ -39,6 +56,13 @@ function useFlip(keys: string[]) {
   useLayoutEffect(() => {
     const root = container.current;
     if (!root) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
     const nodes = root.querySelectorAll<HTMLElement>("[data-flip-key]");
     const next = new Map<string, number>();
 
@@ -49,16 +73,12 @@ function useFlip(keys: string[]) {
       const previous = positions.current.get(key);
       if (previous === undefined || previous === top) return;
 
-      const delta = previous - top;
       node.animate(
         [
-          { transform: `translateY(${delta}px)` },
+          { transform: `translateY(${previous - top}px)` },
           { transform: "translateY(0)" },
         ],
-        {
-          duration: 320,
-          easing: "cubic-bezier(0.22, 0.61, 0.36, 1)",
-        },
+        { duration: 340, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" },
       );
     });
 
@@ -69,37 +89,66 @@ function useFlip(keys: string[]) {
 }
 
 function WeightSlider({
+  componentKey,
   label,
   value,
   available,
   onChange,
   description,
+  formula,
+  isolated,
+  onIsolate,
 }: {
+  componentKey: string;
   label: string;
   value: number;
   available: boolean;
   onChange: (value: number) => void;
   description: string;
+  formula: string;
+  isolated: boolean;
+  onIsolate: () => void;
 }) {
+  const { showTip } = useLinkedHover();
+
   return (
     <div className={available ? "" : "opacity-55"}>
       <div className="flex items-baseline justify-between gap-2">
-        <label
-          className="text-[11.5px] text-ink-dim"
-          title={description}
-          htmlFor={`weight-${label}`}
+        <button
+          onClick={available ? onIsolate : undefined}
+          disabled={!available}
+          onMouseEnter={() =>
+            showTip({
+              title: label,
+              subtitle: description,
+              fields: [
+                { label: "Formula", value: formula },
+                { label: "Weight", value: value.toFixed(2) },
+              ],
+              caveat: available
+                ? isolated
+                  ? "Isolated — click again to restore the layer"
+                  : "Click to isolate this component across the map"
+                : "No data wired for this component; it cannot change any score",
+            })
+          }
+          onMouseLeave={() => showTip(null)}
+          className={`transition-quick flex items-center gap-1.5 text-left text-[11.5px] ${
+            isolated ? "text-accent" : "text-ink-dim"
+          } ${available ? "hover:text-ink" : "cursor-default"}`}
         >
+          <span
+            className="inline-block h-2 w-2 shrink-0 rounded-[1px]"
+            style={{ backgroundColor: COMPONENT_COLOURS[componentKey] }}
+          />
           {label}
           {!available && (
-            <span className="ml-1 text-[10px] text-ink-muted">(no data)</span>
+            <span className="text-[10px] text-ink-muted">(no data)</span>
           )}
-        </label>
-        <span className="numeric text-[11px] text-accent">
-          {value.toFixed(2)}
-        </span>
+        </button>
+        <span className="numeric text-[11px] text-accent">{value.toFixed(2)}</span>
       </div>
       <input
-        id={`weight-${label}`}
         type="range"
         min={0}
         max={0.6}
@@ -114,23 +163,47 @@ function WeightSlider({
   );
 }
 
-function RankRow({
+const RankRow = memo(function RankRow({
   region,
   maxScore,
   movement,
+  focus,
+  dim,
+  isolated,
+  onFocus,
+  onBlur,
+  onIsolate,
+  onTip,
+  onTipOut,
 }: {
   region: GapRegion;
   maxScore: number;
   movement: number;
+  focus: "self" | "neighbour" | null;
+  dim: boolean;
+  isolated: string | null;
+  onFocus: () => void;
+  onBlur: () => void;
+  onIsolate: (key: string) => void;
+  onTip: (payload: {
+    title: string;
+    subtitle?: string;
+    fields: { label: string; value: string }[];
+    caveat?: string;
+  }) => void;
+  onTipOut: () => void;
 }) {
-  const moved = movement;
   const signal = region.components.find((c) => c.key === "signal");
   const uncertainty = region.components.find((c) => c.key === "uncertainty");
 
   return (
     <div
       data-flip-key={region.region_id}
-      className="transition-quick group rounded-sm border border-hairline bg-panel-raised/30 px-2.5 py-2 hover:border-accent/35"
+      data-focus={focus === "self" ? "true" : focus === "neighbour" ? "neighbour" : "false"}
+      data-dim={dim ? "true" : "false"}
+      onMouseEnter={onFocus}
+      onMouseLeave={onBlur}
+      className="transition-quick rounded-sm border border-hairline bg-panel-raised/30 px-2.5 py-2 hover:border-accent/35"
     >
       <div className="flex items-baseline gap-2">
         <span className="numeric w-6 shrink-0 text-[11px] text-ink-muted">
@@ -145,15 +218,15 @@ function RankRow({
             {region.country}
           </span>
         </Link>
-        {moved !== 0 && (
+        {movement !== 0 && (
           <span
             className={`numeric shrink-0 text-[10px] ${
-              moved > 0 ? "text-accent" : "text-signal-mid"
+              movement > 0 ? "text-accent" : "text-signal-mid"
             }`}
-            title={`Moved ${Math.abs(moved)} place${Math.abs(moved) === 1 ? "" : "s"} ${moved > 0 ? "up" : "down"}`}
+            title={`Moved ${Math.abs(movement)} place${Math.abs(movement) === 1 ? "" : "s"} ${movement > 0 ? "up" : "down"} when the weighting changed`}
           >
-            {moved > 0 ? "▲" : "▼"}
-            {Math.abs(moved)}
+            {movement > 0 ? "+" : "−"}
+            {Math.abs(movement)}
           </span>
         )}
         <span className="numeric w-11 shrink-0 text-right text-[11.5px] text-accent">
@@ -161,31 +234,59 @@ function RankRow({
         </span>
       </div>
 
-      {/* Score bar, segmented by component contribution. */}
-      <div className="mt-1.5 ml-8 flex h-[5px] gap-[2px] overflow-hidden rounded-[2px]">
+      {/* Score bar, segmented by component contribution. Each segment is its
+          own hover target, and clicking one isolates it across the map. */}
+      <div className="mt-1.5 ml-8 flex h-[6px] gap-[2px] overflow-hidden rounded-[2px]">
         {region.components
           .filter((c) => c.available && (c.contribution ?? 0) > 0)
-          .map((component) => (
-            <div
-              key={component.key}
-              className="transition-quick h-full"
-              style={{
-                width: `${((component.contribution ?? 0) / maxScore) * 100}%`,
-                backgroundColor: COMPONENT_COLOURS[component.key] ?? "#475569",
-              }}
-              title={`${component.label}: ${(component.contribution ?? 0).toFixed(3)} of ${region.priority_score.toFixed(3)}`}
-            />
-          ))}
+          .map((component) => {
+            const share = (component.contribution ?? 0) / region.priority_score;
+            return (
+              <button
+                key={component.key}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onIsolate(component.key);
+                }}
+                onMouseEnter={() =>
+                  onTip({
+                    title: component.label,
+                    subtitle: component.basis ?? undefined,
+                    fields: [
+                      { label: "Value", value: (component.value ?? 0).toFixed(3) },
+                      { label: "Weight", value: component.weight.toFixed(2) },
+                      {
+                        label: "Contribution",
+                        value: (component.contribution ?? 0).toFixed(3),
+                      },
+                      { label: "Share of score", value: pct(share) },
+                    ],
+                    caveat:
+                      isolated === component.key
+                        ? "Isolated — click again to restore the layer"
+                        : "Click to isolate this component across the map",
+                  })
+                }
+                onMouseLeave={onTipOut}
+                aria-label={`${component.label}: value ${(component.value ?? 0).toFixed(3)} times weight ${component.weight.toFixed(2)}`}
+                className="h-full cursor-pointer transition-[filter] duration-150 hover:brightness-150"
+                style={{
+                  width: `${((component.contribution ?? 0) / maxScore) * 100}%`,
+                  backgroundColor: COMPONENT_COLOURS[component.key] ?? "#475569",
+                  outline:
+                    isolated === component.key
+                      ? "1px solid rgba(240,253,250,0.9)"
+                      : undefined,
+                }}
+              />
+            );
+          })}
       </div>
 
       <div className="mt-1 ml-8 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-        <span className="text-[10px] text-ink-muted">
-          {region.gap_type_label}
-        </span>
+        <span className="text-[10px] text-ink-muted">{region.gap_type_label}</span>
         {signal?.basis && (
-          <span className="numeric text-[10px] text-ink-muted">
-            {signal.basis}
-          </span>
+          <span className="numeric text-[10px] text-ink-muted">{signal.basis}</span>
         )}
         {uncertainty?.value != null && (
           <span className="numeric text-[10px] text-ink-muted">
@@ -195,19 +296,9 @@ function RankRow({
       </div>
     </div>
   );
-}
+});
 
-const COMPONENT_COLOURS: Record<string, string> = {
-  uncertainty: "#22d3ee",
-  signal: "#f59e0b",
-  evidence_deficit: "#2dd4bf",
-  staleness: "#8b5cf6",
-  neighbourhood: "#0891b2",
-  callability_deficit: "#64748b",
-  burden: "#f97316",
-};
-
-export function IntelligenceConsole({
+function Console({
   initialGaps,
   initialLayer,
   geometry,
@@ -216,22 +307,37 @@ export function IntelligenceConsole({
   initialLayer: MapLayerResponse;
   geometry: GeoJSON.FeatureCollection;
 }) {
+  const { focused, neighbours, setFocus, isolated, setIsolated, showTip } =
+    useLinkedHover();
+
   const [weights, setWeights] = useState<Record<string, number>>(
     initialGaps.weights,
   );
   const [gaps, setGaps] = useState<GapsResponse>(initialGaps);
   const [layer, setLayer] = useState<MapLayerResponse>(initialLayer);
   const [layerName, setLayerName] = useState("gap_type");
-  const [hover, setHover] = useState<EvidenceDetail | null>(null);
+  const [detail, setDetail] = useState<EvidenceDetail | null>(null);
   const [gapFilter, setGapFilter] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // Rank movement is state, not a ref, because it is rendered. The ref holds
-  // the previous ranks and is only ever written from an effect.
   const [movement, setMovement] = useState<Record<string, number>>({});
   const lastRanks = useRef<Map<string, number>>(new Map());
 
-  const definitions = new Map(
-    gaps.definitions.map((definition) => [definition.key, definition]),
+  const byId = useMemo(
+    () => new Map(gaps.regions.map((region) => [region.region_id, region])),
+    [gaps],
+  );
+
+  const centroids = useMemo(() => {
+    const out: Record<string, [number, number]> = {};
+    for (const region of gaps.regions) {
+      out[region.region_id] = [region.centroid_lon, region.centroid_lat];
+    }
+    return out;
+  }, [gaps]);
+
+  const definitions = useMemo(
+    () => new Map(gaps.definitions.map((d) => [d.key, d])),
+    [gaps],
   );
 
   // Re-score on weight change.
@@ -251,7 +357,7 @@ export function IntelligenceConsole({
         .finally(() => {
           if (!cancelled) setBusy(false);
         });
-    }, 200);
+    }, 160);
     return () => {
       cancelled = true;
       clearTimeout(handle);
@@ -275,14 +381,7 @@ export function IntelligenceConsole({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layerName]);
 
-  const visible = gapFilter
-    ? gaps.regions.filter((r) => r.gap_type === gapFilter)
-    : gaps.regions;
-  const shown = visible.slice(0, 25);
-  const flipRef = useFlip(shown.map((r) => r.region_id));
-
-  // After each re-score, work out how far each region moved, then remember the
-  // new ranks for the next comparison.
+  // Rank movement, recomputed after each re-score.
   useEffect(() => {
     const next = new Map<string, number>();
     for (const region of gaps.regions) next.set(region.region_id, region.rank);
@@ -292,231 +391,423 @@ export function IntelligenceConsole({
       const delta: Record<string, number> = {};
       for (const [regionId, rank] of next) {
         const before = previous.get(regionId);
-        if (before !== undefined && before !== rank) {
-          delta[regionId] = before - rank;
-        }
+        if (before !== undefined && before !== rank) delta[regionId] = before - rank;
       }
       setMovement(delta);
     }
     lastRanks.current = next;
   }, [gaps]);
 
+  const visible = gapFilter
+    ? gaps.regions.filter((r) => r.gap_type === gapFilter)
+    : gaps.regions;
+  const shown = visible.slice(0, 25);
+  const flipRef = useFlip(shown.map((r) => r.region_id));
+
   const maxScore = Math.max(...gaps.regions.map((r) => r.priority_score), 0.001);
   const counts = Object.fromEntries(
     gaps.gap_types.map((entry) => [entry.gap_type, entry.count]),
   );
+  const neighbourSet = useMemo(() => new Set(neighbours), [neighbours]);
+
+  const isolateOverlay: IsolateOverlay | null = useMemo(() => {
+    if (!isolated) return null;
+    const definition = definitions.get(isolated);
+    const values: Record<string, number | null> = {};
+    for (const region of gaps.regions) {
+      const component = region.components.find((c) => c.key === isolated);
+      values[region.region_id] = component?.available
+        ? (component.value ?? null)
+        : null;
+    }
+    return {
+      key: isolated,
+      label: definition?.label ?? isolated,
+      values,
+    };
+  }, [isolated, gaps, definitions]);
+
+  // Focus a region from either side, carrying its neighbours with it.
+  const focusRegion = (regionId: string | null) => {
+    if (!regionId) {
+      setFocus(null);
+      return;
+    }
+    setFocus(regionId, byId.get(regionId)?.neighbours ?? []);
+  };
+
+  const tipForRegion = (regionId: string) => {
+    const region = byId.get(regionId);
+    if (!region) return;
+    const signal = region.components.find((c) => c.key === "signal");
+    const uncertainty = region.components.find((c) => c.key === "uncertainty");
+    showTip({
+      title: `${region.admin1}, ${region.country}`,
+      subtitle: region.gap_type_label,
+      fields: [
+        {
+          label: "P(>5%)",
+          value: signal?.value != null ? signal.value.toFixed(3) : "not estimable",
+        },
+        {
+          label: "CrI width",
+          value: uncertainty?.value != null ? pct(uncertainty.value) : "no interval",
+        },
+        {
+          label: "Effective N",
+          value:
+            region.n_effective != null ? region.n_effective.toFixed(0) : "0",
+        },
+        { label: "Priority", value: region.priority_score.toFixed(3) },
+        { label: "Neighbours", value: String(region.n_neighbours) },
+      ],
+      caveat:
+        region.evidence_class === "insufficient_evidence"
+          ? "Insufficient evidence — not a finding of low risk"
+          : undefined,
+    });
+  };
 
   const changed = !gaps.weights_are_default;
+  const movedCount = Object.keys(movement).length;
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)_320px]">
       {/* Controls */}
       <div className="space-y-4">
-        <Panel
-          title="Priority weighting"
-          subtitle="Move a weight and the ranking re-sorts in place"
-          action={
-            changed ? (
-              <button
-                onClick={() => setWeights(initialGaps.weights)}
-                className="transition-quick text-[11px] text-accent hover:text-accent-bright"
-              >
-                Reset
-              </button>
-            ) : (
-              <span className="label text-ink-muted">default</span>
-            )
-          }
-        >
-          <div className="space-y-3">
-            {COMPONENT_ORDER.map((key) => {
-              const definition = definitions.get(key);
-              if (!definition) return null;
-              return (
-                <WeightSlider
-                  key={key}
-                  label={definition.label}
-                  value={weights[key] ?? 0}
-                  available={definition.available}
-                  description={definition.rationale}
-                  onChange={(value) =>
-                    setWeights({ ...weights, [key]: value })
-                  }
-                />
-              );
-            })}
-          </div>
-          <p className="mt-3 border-t border-hairline pt-2 text-[10.5px] leading-snug text-ink-muted">
-            Weights are renormalised over the components that have data, so a
-            component with no data cannot change any score. Burden defaults to 0
-            and its rasters are not wired.
-          </p>
-        </Panel>
+        <Reveal>
+          <Panel
+            title="Priority weighting"
+            subtitle="Move a weight and the ranking re-sorts in place"
+            className="panel-interactive"
+            action={
+              changed ? (
+                <button
+                  onClick={() => setWeights(initialGaps.weights)}
+                  className="transition-quick text-[11px] text-accent hover:text-accent-bright"
+                >
+                  Reset
+                </button>
+              ) : (
+                <span className="label text-ink-muted">default</span>
+              )
+            }
+          >
+            <div className="space-y-3">
+              {COMPONENT_ORDER.map((key) => {
+                const definition = definitions.get(key);
+                if (!definition) return null;
+                return (
+                  <WeightSlider
+                    key={key}
+                    componentKey={key}
+                    label={definition.label}
+                    value={weights[key] ?? 0}
+                    available={definition.available}
+                    description={definition.rationale}
+                    formula={definition.formula}
+                    isolated={isolated === key}
+                    onIsolate={() => setIsolated(isolated === key ? null : key)}
+                    onChange={(value) => setWeights({ ...weights, [key]: value })}
+                  />
+                );
+              })}
+            </div>
+            <div className="mt-3 flex items-baseline justify-between border-t border-hairline pt-2">
+              <span className="label">
+                {busy ? "rescoring…" : movedCount > 0 ? "ranks moved" : "stable"}
+              </span>
+              {movedCount > 0 && (
+                <span className="numeric text-[11px] text-accent">
+                  {movedCount} of {gaps.regions.length}
+                </span>
+              )}
+            </div>
+            <p className="mt-2 text-[10.5px] leading-snug text-ink-muted">
+              Weights are renormalised over the components that have data, so a
+              component with no data cannot change any score. Burden defaults to 0
+              and its rasters are not wired. Click a component name to isolate it
+              on the map.
+            </p>
+          </Panel>
+        </Reveal>
 
-        <Panel
-          title="Two surveillance streams"
-          subtitle="Region counts, drawn to scale"
-          action={<KindTag kind="observed" />}
-        >
-          <StreamOverlap
-            surveyOnly={counts.survey_only ?? 0}
-            genomicOnly={counts.genomic_only ?? 0}
-            both={counts.both_streams ?? 0}
-            neither={counts.no_evidence ?? 0}
-            selected={gapFilter}
-            onSelect={setGapFilter}
-          />
-          <p className="mt-2 text-[10.5px] leading-snug text-ink-muted">
-            Both streams are reasonably broad and they barely overlap. Only{" "}
-            <span className="numeric text-ink-dim">
-              {counts.both_streams ?? 0}
-            </span>{" "}
-            regions carry prevalence and genomic evidence together, which is what
-            makes most comparisons between the two impossible. Click a set to
-            filter.
-          </p>
-        </Panel>
+        <Reveal delay={60}>
+          <Panel
+            title="Two surveillance streams"
+            subtitle="Region counts, drawn to scale"
+            className="panel-interactive"
+            action={<KindTag kind="observed" />}
+          >
+            <StreamOverlap
+              surveyOnly={counts.survey_only ?? 0}
+              genomicOnly={counts.genomic_only ?? 0}
+              both={counts.both_streams ?? 0}
+              neither={counts.no_evidence ?? 0}
+              selected={gapFilter}
+              onSelect={setGapFilter}
+            />
+            <p className="mt-2 text-[10.5px] leading-snug text-ink-muted">
+              Both streams are reasonably broad and they barely overlap. Only{" "}
+              <span className="numeric text-ink-dim">
+                {counts.both_streams ?? 0}
+              </span>{" "}
+              regions carry prevalence and genomic evidence together, which is
+              what makes most comparisons between the two impossible. Click a set
+              to filter.
+            </p>
+          </Panel>
+        </Reveal>
       </div>
 
       {/* Map */}
       <div className="space-y-4">
-        <Panel
-          title={layer.title}
-          subtitle={layer.description}
-          action={<KindTag kind={layer.kind} />}
-        >
-          <div className="mb-2.5 flex flex-wrap gap-1.5">
-            {[
-              ["gap_type", "Evidence streams"],
-              ["priority", "Priority"],
-              ["pfhrp2", "pfhrp2"],
-              ["pfhrp3", "pfhrp3"],
-              ["dual", "Dual"],
-              ["uncertainty", "Uncertainty"],
-              ["coverage", "Callability"],
-              ["sample_density", "Sample density"],
-            ].map(([id, label]) => (
-              <button
-                key={id}
-                onClick={() => setLayerName(id)}
-                aria-pressed={layerName === id}
-                className={`transition-quick rounded-sm border px-2 py-0.5 text-[11px] ${
-                  layerName === id
-                    ? "border-accent/50 bg-accent/10 text-accent"
-                    : "border-hairline text-ink-dim hover:border-hairline-strong hover:text-ink"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <RegionMap
-            geometry={geometry}
-            layer={layer}
-            onHover={setHover}
-            height={430}
-          />
-
-          {layer.categorical ? (
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-              {layer.legend.map((entry) => (
+        <Reveal delay={30}>
+          <Panel
+            title={isolateOverlay ? `Isolated: ${isolateOverlay.label}` : layer.title}
+            subtitle={
+              isolateOverlay
+                ? definitions.get(isolateOverlay.key)?.rationale ?? layer.description
+                : layer.description
+            }
+            className="panel-interactive"
+            action={
+              isolateOverlay ? (
                 <button
-                  key={entry.category}
-                  onClick={() =>
-                    setGapFilter(
-                      gapFilter === entry.category ? null : entry.category,
-                    )
-                  }
-                  aria-pressed={gapFilter === entry.category}
-                  title={entry.reading}
-                  className={`transition-quick rounded-sm border px-2 py-1.5 text-left ${
-                    gapFilter === entry.category
-                      ? "border-accent/50 bg-accent/10"
-                      : "border-hairline hover:border-hairline-strong"
+                  onClick={() => setIsolated(null)}
+                  className="transition-quick text-[11px] text-accent hover:text-accent-bright"
+                >
+                  Restore layer
+                </button>
+              ) : (
+                <KindTag kind={layer.kind} />
+              )
+            }
+          >
+            <div className="mb-2.5 flex flex-wrap gap-1.5">
+              {[
+                ["gap_type", "Evidence streams"],
+                ["priority", "Priority"],
+                ["pfhrp2", "pfhrp2"],
+                ["pfhrp3", "pfhrp3"],
+                ["dual", "Dual"],
+                ["uncertainty", "Uncertainty"],
+                ["coverage", "Callability"],
+                ["sample_density", "Sample density"],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => {
+                    setIsolated(null);
+                    setLayerName(id);
+                  }}
+                  aria-pressed={layerName === id && !isolateOverlay}
+                  className={`transition-quick rounded-sm border px-2 py-0.5 text-[11px] ${
+                    layerName === id && !isolateOverlay
+                      ? "border-accent/50 bg-accent/10 text-accent"
+                      : "border-hairline text-ink-dim hover:border-hairline-strong hover:text-ink"
                   }`}
                 >
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      className="relative inline-block h-3 w-3 shrink-0 rounded-[2px]"
-                      style={{ backgroundColor: entry.colour }}
-                    >
-                      {entry.texture === "dots" && (
-                        <span
-                          className="absolute inset-0 rounded-[2px]"
-                          style={{
-                            backgroundImage:
-                              "radial-gradient(circle, rgba(240,253,250,0.95) 0.9px, transparent 1px)",
-                            backgroundSize: "4px 4px",
-                          }}
-                        />
-                      )}
-                    </span>
-                    <span className="numeric text-[11.5px] text-ink">
-                      {entry.count}
-                    </span>
-                  </span>
-                  <span className="mt-0.5 block text-[10px] leading-tight text-ink-muted">
-                    {entry.label}
-                  </span>
+                  {label}
                 </button>
               ))}
             </div>
-          ) : (
-            <p className="mt-2 text-[10.5px] leading-snug text-ink-muted">
-              {layer.legend_note}
-            </p>
-          )}
-        </Panel>
+
+            <RegionMap
+              geometry={geometry}
+              layer={layer}
+              isolate={isolateOverlay}
+              focused={focused}
+              neighbours={neighbours}
+              centroids={centroids}
+              onHover={(regionId, hovered) => {
+                focusRegion(regionId);
+                if (regionId) {
+                  setDetail(hovered);
+                  tipForRegion(regionId);
+                } else {
+                  showTip(null);
+                }
+              }}
+              height={430}
+            />
+
+            {focused && neighbours.length > 0 && (
+              <p className="mt-2 text-[10.5px] leading-snug text-accent-bright">
+                {byId.get(focused)?.admin1} shares a border with{" "}
+                {neighbours.length} region{neighbours.length === 1 ? "" : "s"},
+                linked on the map. The neighbourhood component carries{" "}
+                {pct(
+                  (byId
+                    .get(focused)
+                    ?.components.find((c) => c.key === "neighbourhood")
+                    ?.normalised_contribution ?? 0),
+                )}{" "}
+                of this region&apos;s score.
+              </p>
+            )}
+
+            {layer.categorical && !isolateOverlay ? (
+              <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                {layer.legend.map((entry) => (
+                  <button
+                    key={entry.category}
+                    onClick={() =>
+                      setGapFilter(
+                        gapFilter === entry.category ? null : entry.category,
+                      )
+                    }
+                    aria-pressed={gapFilter === entry.category}
+                    title={entry.reading}
+                    className={`transition-quick rounded-sm border px-2 py-1.5 text-left ${
+                      gapFilter === entry.category
+                        ? "border-accent/50 bg-accent/10"
+                        : "border-hairline hover:border-hairline-strong"
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        className="relative inline-block h-3 w-3 shrink-0 rounded-[2px]"
+                        style={{ backgroundColor: entry.colour }}
+                      >
+                        {entry.texture === "dots" && (
+                          <span
+                            className="absolute inset-0 rounded-[2px]"
+                            style={{
+                              backgroundImage:
+                                "radial-gradient(circle, rgba(240,253,250,0.95) 0.9px, transparent 1px)",
+                              backgroundSize: "4px 4px",
+                            }}
+                          />
+                        )}
+                      </span>
+                      <span className="numeric text-[11.5px] text-ink">
+                        {entry.count}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block text-[10px] leading-tight text-ink-muted">
+                      {entry.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              !isolateOverlay && (
+                <p className="mt-2 text-[10.5px] leading-snug text-ink-muted">
+                  {layer.legend_note}
+                </p>
+              )
+            )}
+          </Panel>
+        </Reveal>
       </div>
 
       {/* Ranking */}
       <div className="space-y-4">
-        <Panel
-          title="Surveillance priority"
-          subtitle={
-            gapFilter
-              ? `${visible.length} regions · filtered`
-              : `${gaps.regions.length} regions ranked`
-          }
-          action={
-            <div className="flex items-center gap-2">
-              {gapFilter && (
-                <button
-                  onClick={() => setGapFilter(null)}
-                  className="transition-quick text-[11px] text-accent"
-                >
-                  Clear
-                </button>
-              )}
-              {busy && <span className="label text-ink-muted">scoring…</span>}
-            </div>
-          }
-        >
-          <div ref={flipRef} className="space-y-1.5">
-            {shown.map((region) => (
-              <RankRow
-                key={region.region_id}
-                region={region}
-                maxScore={maxScore}
-                movement={movement[region.region_id] ?? 0}
-              />
-            ))}
-          </div>
-          {visible.length > shown.length && (
-            <Link
-              href="/gaps"
-              className="transition-quick mt-2.5 block text-[11px] text-accent hover:text-accent-bright"
+        <Reveal delay={90}>
+          <Panel
+            title="Surveillance priority"
+            subtitle={
+              gapFilter
+                ? `${visible.length} regions · filtered`
+                : `${gaps.regions.length} regions ranked`
+            }
+            className="panel-interactive"
+            action={
+              <div className="flex items-center gap-2">
+                {gapFilter && (
+                  <button
+                    onClick={() => setGapFilter(null)}
+                    className="transition-quick text-[11px] text-accent"
+                  >
+                    Clear
+                  </button>
+                )}
+                {busy && <span className="label text-ink-muted">scoring…</span>}
+              </div>
+            }
+          >
+            <div
+              ref={flipRef}
+              className="space-y-1.5"
+              onMouseLeave={() => {
+                focusRegion(null);
+                showTip(null);
+              }}
             >
-              See all {visible.length} with full derivations →
-            </Link>
-          )}
-        </Panel>
+              {shown.map((region) => (
+                <RankRow
+                  key={region.region_id}
+                  region={region}
+                  maxScore={maxScore}
+                  movement={movement[region.region_id] ?? 0}
+                  focus={
+                    focused === region.region_id
+                      ? "self"
+                      : neighbourSet.has(region.region_id)
+                        ? "neighbour"
+                        : null
+                  }
+                  dim={
+                    Boolean(focused) &&
+                    focused !== region.region_id &&
+                    !neighbourSet.has(region.region_id)
+                  }
+                  isolated={isolated}
+                  onFocus={() => {
+                    focusRegion(region.region_id);
+                    setDetail(null);
+                    tipForRegion(region.region_id);
+                  }}
+                  onBlur={() => showTip(null)}
+                  onIsolate={(key) => setIsolated(isolated === key ? null : key)}
+                  onTip={showTip}
+                  onTipOut={() => showTip(null)}
+                />
+              ))}
+            </div>
+            {visible.length > shown.length && (
+              <Link
+                href="/gaps"
+                className="transition-quick mt-2.5 block text-[11px] text-accent hover:text-accent-bright"
+              >
+                See all {visible.length} with full derivations →
+              </Link>
+            )}
+          </Panel>
+        </Reveal>
 
-        <Panel title="Evidence behind the colour">
-          <HoverEvidence detail={hover} />
-        </Panel>
+        <Reveal delay={120}>
+          <Panel
+            title="Evidence behind the colour"
+            className="panel-interactive"
+            action={
+              focused ? (
+                <span className="label text-accent">
+                  {byId.get(focused)?.admin1 ?? ""}
+                </span>
+              ) : undefined
+            }
+          >
+            <HoverEvidence
+              detail={detail}
+              region={focused ? byId.get(focused) ?? null : null}
+            />
+          </Panel>
+        </Reveal>
       </div>
     </div>
+  );
+}
+
+export function IntelligenceConsole(props: {
+  initialGaps: GapsResponse;
+  initialLayer: MapLayerResponse;
+  geometry: GeoJSON.FeatureCollection;
+}) {
+  return (
+    <LinkedHoverProvider>
+      <Console {...props} />
+    </LinkedHoverProvider>
   );
 }

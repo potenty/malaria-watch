@@ -318,6 +318,10 @@ class GapRegion(BaseModel):
     last_evidence_year: int | None
     n_neighbours: int
     neighbourhood_top_region: str | None
+    neighbours: list[str] = Field(
+        default_factory=list,
+        description="region_ids sharing a land border, for the neighbourhood component.",
+    )
 
 
 class ComponentDefinition(BaseModel):

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { IntelligenceConsole } from "@/components/intelligence-console";
 import { Counter, EvidenceBadge, Panel, num, pct } from "@/components/primitives";
 import { IntervalBar } from "@/components/visuals";
+import { Reveal } from "@/components/linked-hover";
 import {
   getAlerts,
   getGaps,
@@ -98,9 +99,11 @@ export default async function Dashboard() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.15fr_1fr]">
+        <Reveal>
         <Panel
           title="Key findings"
           subtitle="Derived from the processed dataset, not written by hand"
+          className="panel-interactive h-full"
         >
           <ul className="space-y-3 text-[12.5px] leading-relaxed text-ink-dim">
             <li>
@@ -144,16 +147,19 @@ export default async function Dashboard() {
             </li>
           </ul>
         </Panel>
+        </Reveal>
 
+        <Reveal delay={60}>
         <Panel
           title="Surveillance alerts"
           subtitle="Rule-based. Each states the rule that fired."
+          className="panel-interactive h-full"
         >
           <ul className="space-y-2.5">
             {alerts.map((alert) => (
               <li
                 key={alert.alert_id}
-                className="rounded-sm border border-hairline bg-panel-raised/40 px-3 py-2.5"
+                className="transition-quick rounded-sm border border-hairline bg-panel-raised/40 px-3 py-2.5 hover:border-hairline-strong hover:bg-panel-raised/70"
               >
                 <div className="flex items-start gap-2">
                   <span
@@ -185,11 +191,14 @@ export default async function Dashboard() {
             ))}
           </ul>
         </Panel>
+        </Reveal>
       </div>
 
       <div className="mt-5">
+        <Reveal>
         <Panel
           title="Highest pfhrp2 signal"
+          className="panel-interactive"
           subtitle="Ranked by P(prevalence > 5%), the WHO threshold for reconsidering HRP2-only RDTs"
           action={
             <Link
@@ -272,6 +281,7 @@ export default async function Dashboard() {
             a region whose interval is too wide to act on looks that way.
           </p>
         </Panel>
+        </Reveal>
       </div>
 
       <footer className="mt-6 border-t border-hairline pt-4">

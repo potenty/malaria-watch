@@ -17,6 +17,9 @@ import type { EvidenceDetail, MapLayerResponse } from "@/lib/types";
  * a dot overlay for genomic sampling — because the typology is a 2x2 of two
  * independent streams, and because four colourblind-safe hues were not
  * available without borrowing the reserved signal ramp.
+ *
+ * All hover linking is done through MapLibre feature state, which repaints on
+ * the GPU without touching React. Hovering 203 regions costs no re-renders.
  */
 
 const SIGNAL_RAMP: [number, string][] = [
@@ -43,6 +46,13 @@ const MISMATCH_COLOURS: Record<number, string> = {
 };
 
 const UNRESOLVED_FILL = "#334155";
+
+export interface IsolateOverlay {
+  key: string;
+  label: string;
+  /** Component value per region, already computed by the API. */
+  values: Record<string, number | null>;
+}
 
 /** A small dot tile, used as the genomic-sampling texture channel. */
 function dotPattern(size = 8): ImageData {
@@ -98,7 +108,26 @@ function buildStyle(basemapId: BasemapId): maplibregl.StyleSpecification {
   } as unknown as maplibregl.StyleSpecification;
 }
 
-function fillColour(layer: MapLayerResponse): maplibregl.ExpressionSpecification {
+function fillColour(
+  layer: MapLayerResponse,
+  isolate: IsolateOverlay | null,
+): maplibregl.ExpressionSpecification {
+  // Isolating a component repaints the map by that component's value, so the
+  // thing being weighted is the thing being shown.
+  if (isolate) {
+    return [
+      "case",
+      ["==", ["coalesce", ["feature-state", "isolate"], -1], -1],
+      UNRESOLVED_FILL,
+      [
+        "interpolate",
+        ["linear"],
+        ["feature-state", "isolate"],
+        ...SEQUENTIAL_RAMP.flatMap(([stop, colour]) => [stop, colour]),
+      ],
+    ] as unknown as maplibregl.ExpressionSpecification;
+  }
+
   if (layer.categorical) {
     const match: unknown[] = [
       "match",
@@ -153,14 +182,35 @@ function fillColour(layer: MapLayerResponse): maplibregl.ExpressionSpecification
   ] as unknown as maplibregl.ExpressionSpecification;
 }
 
+/**
+ * Opacity carries the focus link. A focused region and its neighbours stay at
+ * full strength; everything else recedes to 0.3 — dimmed, never hidden, so a
+ * hatched insufficient-evidence region is still identifiable while dimmed.
+ */
+function fillOpacity(
+  base: number,
+  hasFocus: boolean,
+): maplibregl.ExpressionSpecification | number {
+  if (!hasFocus) return base;
+  return [
+    "case",
+    ["==", ["coalesce", ["feature-state", "focus"], "none"], "self"],
+    Math.min(1, base + 0.15),
+    ["==", ["coalesce", ["feature-state", "focus"], "none"], "neighbour"],
+    base,
+    base * 0.3,
+  ] as unknown as maplibregl.ExpressionSpecification;
+}
+
 /** Dot texture only where the layer's own encoding asks for it. */
 function patternExpression(
   layer: MapLayerResponse,
+  isolate: IsolateOverlay | null,
 ): maplibregl.ExpressionSpecification | string {
   const dotted = layer.legend
     .filter((entry) => entry.texture === "dots")
     .map((entry) => entry.category);
-  if (!layer.categorical || dotted.length === 0) return "mw-empty";
+  if (isolate || !layer.categorical || dotted.length === 0) return "mw-empty";
 
   const match: unknown[] = [
     "match",
@@ -176,6 +226,10 @@ function patternExpression(
 export function RegionMap({
   geometry,
   layer,
+  isolate = null,
+  focused = null,
+  neighbours = [],
+  centroids = {},
   onSelect,
   onHover,
   height = 560,
@@ -183,8 +237,12 @@ export function RegionMap({
 }: {
   geometry: GeoJSON.FeatureCollection;
   layer: MapLayerResponse;
+  isolate?: IsolateOverlay | null;
+  focused?: string | null;
+  neighbours?: string[];
+  centroids?: Record<string, [number, number]>;
   onSelect?: (regionId: string) => void;
-  onHover?: (detail: EvidenceDetail | null) => void;
+  onHover?: (regionId: string | null, detail: EvidenceDetail | null) => void;
   height?: number;
   showBasemapSwitch?: boolean;
 }) {
@@ -193,15 +251,21 @@ export function RegionMap({
   const selectRef = useRef(onSelect);
   const hoverRef = useRef(onHover);
   const layerRef = useRef(layer);
+  const isolateRef = useRef(isolate);
   const basemapRef = useRef<BasemapId>("dark");
+  const focusStateRef = useRef<string[]>([]);
+  const touchedRef = useRef<Set<string>>(new Set());
+  // Set while the map itself is panning to a focus request, so the pan does
+  // not read as a user gesture and bounce the focus back.
   const [basemap, setBasemap] = useState<BasemapId>("dark");
 
   useEffect(() => {
     selectRef.current = onSelect;
     hoverRef.current = onHover;
     layerRef.current = layer;
+    isolateRef.current = isolate;
     basemapRef.current = basemap;
-  }, [onSelect, onHover, layer, basemap]);
+  }, [onSelect, onHover, layer, isolate, basemap]);
 
   // Create the map once. Data layers are (re)attached whenever a style loads,
   // since setStyle discards sources and layers.
@@ -216,7 +280,11 @@ export function RegionMap({
       minZoom: 1,
       maxZoom: 9,
       attributionControl: false,
+      dragRotate: false,
+      // Smoother wheel zoom than the default, which steps too abruptly.
+      scrollZoom: true,
     });
+    map.scrollZoom.setWheelZoomRate(1 / 600);
     mapRef.current = map;
 
     map.addControl(
@@ -245,13 +313,19 @@ export function RegionMap({
         data: geometry,
         promoteId: "region_id",
       });
+      map.addSource("neighbour-links", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+
       map.addLayer({
         id: "regions-fill",
         type: "fill",
         source: "regions",
         paint: {
-          "fill-color": fillColour(current),
+          "fill-color": fillColour(current, isolateRef.current),
           "fill-opacity": style.fillOpacity,
+          "fill-opacity-transition": { duration: 160 },
         },
       });
       map.addLayer({
@@ -259,7 +333,7 @@ export function RegionMap({
         type: "fill",
         source: "regions",
         paint: {
-          "fill-pattern": patternExpression(current),
+          "fill-pattern": patternExpression(current, isolateRef.current),
           "fill-opacity": 0.9,
         },
       });
@@ -269,14 +343,41 @@ export function RegionMap({
         source: "regions",
         paint: { "line-color": style.outline, "line-width": 0.5 },
       });
+      // Links from the focused region to each of its neighbours, so the
+      // neighbourhood component is visible rather than merely described.
+      map.addLayer({
+        id: "neighbour-links",
+        type: "line",
+        source: "neighbour-links",
+        paint: {
+          "line-color": "#22d3ee",
+          "line-width": 1,
+          "line-opacity": 0.75,
+          "line-dasharray": [2, 1.5],
+        },
+      });
+      map.addLayer({
+        id: "regions-neighbour",
+        type: "line",
+        source: "regions",
+        filter: ["in", ["id"], ["literal", []]],
+        paint: { "line-color": "#22d3ee", "line-width": 1.2 },
+      });
       map.addLayer({
         id: "regions-hover",
         type: "line",
         source: "regions",
         filter: ["==", ["id"], ""],
-        paint: { "line-color": "#f0fdfa", "line-width": 1.8 },
+        paint: { "line-color": "#f0fdfa", "line-width": 2 },
       });
-      pushState(map, current);
+
+      pushState(map, current, isolateRef.current);
+      applyFocus(
+        map,
+        focusStateRef.current[0] ?? null,
+        focusStateRef.current.slice(1),
+        touchedRef.current,
+      );
     };
 
     // attachData is idempotent, so both paths are safe. The immediate call
@@ -289,19 +390,14 @@ export function RegionMap({
       const feature = event.features?.[0];
       if (!feature) return;
       map.getCanvas().style.cursor = "pointer";
-      map.setFilter("regions-hover", ["==", ["id"], feature.id as string]);
-      const match = layerRef.current.values.find(
-        (v) => v.region_id === String(feature.id),
-      );
-      hoverRef.current?.(match?.detail ?? null);
+      const regionId = String(feature.id);
+      const match = layerRef.current.values.find((v) => v.region_id === regionId);
+      hoverRef.current?.(regionId, match?.detail ?? null);
     });
 
     map.on("mouseleave", "regions-fill", () => {
       map.getCanvas().style.cursor = "";
-      if (map.getLayer("regions-hover")) {
-        map.setFilter("regions-hover", ["==", ["id"], ""]);
-      }
-      hoverRef.current?.(null);
+      hoverRef.current?.(null, null);
     });
 
     map.on("click", "regions-fill", (event: maplibregl.MapLayerMouseEvent) => {
@@ -321,31 +417,33 @@ export function RegionMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const desired = buildStyle(basemap);
-    // setStyle drops sources; the style.load handler re-attaches them.
-    map.setStyle(desired);
+    map.setStyle(buildStyle(basemap));
   }, [basemap]);
 
-  // Repaint when the selected layer changes.
+  // Repaint when the layer or the isolated component changes.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const apply = () => {
       const current = mapRef.current;
       if (!current || !current.getLayer("regions-fill")) return false;
-      current.setPaintProperty("regions-fill", "fill-color", fillColour(layer));
       current.setPaintProperty(
         "regions-fill",
-        "fill-opacity",
-        BASEMAPS[basemap].fillOpacity,
+        "fill-color",
+        fillColour(layer, isolate),
       );
       current.setPaintProperty(
         "regions-texture",
         "fill-pattern",
-        patternExpression(layer),
+        patternExpression(layer, isolate),
       );
-      current.setPaintProperty("regions-outline", "line-color", BASEMAPS[basemap].outline);
-      pushState(current, layer);
+      current.setPaintProperty(
+        "regions-outline",
+        "line-color",
+        BASEMAPS[basemap].outline,
+      );
+      pushState(current, layer, isolate);
+      applyFocus(current, focused, neighbours, touchedRef.current);
       return true;
     };
 
@@ -354,7 +452,59 @@ export function RegionMap({
       if (apply()) clearInterval(handle);
     }, 120);
     return () => clearInterval(handle);
-  }, [layer, basemap]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layer, basemap, isolate]);
+
+  // Linked focus: highlight, dim the unrelated, draw neighbour links, and ease
+  // to the region if it is outside the current view.
+  useEffect(() => {
+    focusStateRef.current = focused ? [focused, ...neighbours] : [];
+    const map = mapRef.current;
+    if (!map || !map.getLayer("regions-fill")) return;
+
+    applyFocus(map, focused, neighbours, touchedRef.current);
+    map.setPaintProperty(
+      "regions-fill",
+      "fill-opacity",
+      fillOpacity(BASEMAPS[basemap].fillOpacity, Boolean(focused)),
+    );
+
+    // Neighbour links, drawn centroid to centroid.
+    const source = map.getSource("neighbour-links") as
+      | maplibregl.GeoJSONSource
+      | undefined;
+    if (source) {
+      const origin = focused ? centroids[focused] : undefined;
+      const features =
+        focused && origin
+          ? neighbours
+              .map((id) => centroids[id])
+              .filter((point): point is [number, number] => Boolean(point))
+              .map((point) => ({
+                type: "Feature" as const,
+                properties: {},
+                geometry: {
+                  type: "LineString" as const,
+                  coordinates: [origin, point],
+                },
+              }))
+          : [];
+      source.setData({ type: "FeatureCollection", features });
+    }
+
+    // Pan only when the focused region is off screen, and only gently.
+    if (focused) {
+      const point = centroids[focused];
+      if (point && !map.getBounds().contains(point)) {
+        map.easeTo({
+          center: point,
+          duration: 520,
+          easing: (t) => 1 - Math.pow(1 - t, 3),
+        });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focused, neighbours, basemap]);
 
   return (
     <div className="relative">
@@ -364,7 +514,7 @@ export function RegionMap({
         className="w-full overflow-hidden rounded-sm bg-canvas"
       />
       {showBasemapSwitch && (
-        <div className="absolute top-3 left-3 flex overflow-hidden rounded-sm border border-hairline-strong bg-panel/90 backdrop-blur">
+        <div className="absolute top-3 left-3 flex overflow-hidden rounded-sm border border-hairline-strong bg-panel/90 elev-1 backdrop-blur">
           {BASEMAP_ORDER.map((id) => (
             <button
               key={id}
@@ -381,13 +531,36 @@ export function RegionMap({
           ))}
         </div>
       )}
+      {isolate && (
+        <div className="absolute right-3 bottom-8 rounded-sm border border-accent/35 bg-panel/95 px-2.5 py-1.5 elev-2 backdrop-blur">
+          <span className="label text-accent">isolated component</span>
+          <div className="mt-0.5 text-[11.5px] text-ink">{isolate.label}</div>
+          <div className="mt-1 flex items-center gap-1.5">
+            <span className="numeric text-[10px] text-ink-muted">0</span>
+            <span
+              className="h-1.5 w-20 rounded-full"
+              style={{
+                background: `linear-gradient(to right, ${SEQUENTIAL_RAMP.map(
+                  ([stop, colour]) => `${colour} ${stop * 100}%`,
+                ).join(", ")})`,
+              }}
+            />
+            <span className="numeric text-[10px] text-ink-muted">1</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function pushState(map: maplibregl.Map, layer: MapLayerResponse) {
+function pushState(
+  map: maplibregl.Map,
+  layer: MapLayerResponse,
+  isolate: IsolateOverlay | null,
+) {
   if (!map.getSource("regions")) return;
   for (const value of layer.values) {
+    const isolated = isolate ? isolate.values[value.region_id] : undefined;
     map.setFeatureState(
       { source: "regions", id: value.region_id },
       {
@@ -395,7 +568,45 @@ function pushState(map: maplibregl.Map, layer: MapLayerResponse) {
         onRamp: value.on_colour_ramp,
         category: value.category,
         label: value.label,
+        isolate: isolated == null ? -1 : isolated,
       },
     );
+  }
+}
+
+function applyFocus(
+  map: maplibregl.Map,
+  focused: string | null,
+  neighbours: string[],
+  /** Regions currently carrying a non-default focus state, so they can be
+      reset. Per map instance, not module-level: two maps must not clash. */
+  touched: Set<string>,
+) {
+  if (!map.getSource("regions") || !map.getLayer("regions-hover")) return;
+
+  map.setFilter("regions-hover", ["==", ["id"], focused ?? ""]);
+  map.setFilter("regions-neighbour", [
+    "in",
+    ["id"],
+    ["literal", focused ? neighbours : []],
+  ]);
+
+  // Feature state drives the dimming, so this is a GPU repaint rather than a
+  // React render. Only the previous and current focus sets are touched.
+  for (const regionId of touched) {
+    map.setFeatureState({ source: "regions", id: regionId }, { focus: "none" });
+  }
+  touched.clear();
+
+  if (focused) {
+    map.setFeatureState({ source: "regions", id: focused }, { focus: "self" });
+    touched.add(focused);
+    for (const regionId of neighbours) {
+      map.setFeatureState(
+        { source: "regions", id: regionId },
+        { focus: "neighbour" },
+      );
+      touched.add(regionId);
+    }
   }
 }

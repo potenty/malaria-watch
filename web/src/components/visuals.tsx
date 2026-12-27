@@ -1,7 +1,7 @@
 "use client";
 
 
-import type { EvidenceDetail } from "@/lib/types";
+import type { EvidenceDetail, GapRegion } from "@/lib/types";
 import { pct } from "@/components/primitives";
 
 /**
@@ -307,13 +307,75 @@ export function StreamOverlap({
   );
 }
 
-/** Evidence revealed on region hover, so a score can be interrogated in place. */
-export function HoverEvidence({ detail }: { detail: EvidenceDetail | null }) {
+/**
+ * Evidence revealed on region hover, so a score can be interrogated in place.
+ *
+ * Hovering the map supplies a full EvidenceDetail. Hovering a priority row
+ * supplies only the scored region, so the panel falls back to what that
+ * carries rather than showing nothing.
+ */
+export function HoverEvidence({
+  detail,
+  region = null,
+}: {
+  detail: EvidenceDetail | null;
+  region?: GapRegion | null;
+}) {
+  if (!detail && region) {
+    const signal = region.components.find((c) => c.key === "signal");
+    const uncertainty = region.components.find((c) => c.key === "uncertainty");
+    return (
+      <div className="rounded-sm border border-accent/25 bg-panel-raised/50 px-3 py-2.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <div className="min-w-0">
+            <div className="truncate text-[13px] text-ink">{region.admin1}</div>
+            <div className="text-[10.5px] text-ink-muted">{region.country}</div>
+          </div>
+          <div className="text-right">
+            <div className="numeric text-[14px] text-accent">
+              {region.priority_score.toFixed(3)}
+            </div>
+            <div className="label text-ink-muted">rank {region.rank}</div>
+          </div>
+        </div>
+        <p className="mt-1.5 text-[11px] leading-snug text-ink-dim">
+          {region.gap_type_explanation}
+        </p>
+        <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-hairline pt-2">
+          <Stat
+            label="P(>5%)"
+            value={signal?.value != null ? signal.value.toFixed(3) : "—"}
+          />
+          <Stat
+            label="CrI width"
+            value={uncertainty?.value != null ? pct(uncertainty.value) : "no interval"}
+          />
+          <Stat
+            label="Effective N"
+            value={region.n_effective != null ? region.n_effective.toFixed(0) : "0"}
+          />
+          <Stat
+            label="Latest evidence"
+            value={
+              region.last_evidence_year != null
+                ? String(region.last_evidence_year)
+                : "none"
+            }
+          />
+        </dl>
+        <p className="mt-2 border-t border-hairline pt-2 text-[10.5px] leading-snug text-ink-muted">
+          {region.rationale}
+        </p>
+      </div>
+    );
+  }
+
   if (!detail) {
     return (
       <div className="flex h-full min-h-[170px] items-center justify-center rounded-sm border border-dashed border-hairline px-4">
         <p className="text-center text-[11px] leading-snug text-ink-muted">
-          Hover a region to see the evidence behind its colour.
+          Hover a region on the map or in the ranking to see the evidence
+          behind its colour.
           <br />
           Click to open its full dossier.
         </p>

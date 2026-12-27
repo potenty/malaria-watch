@@ -110,6 +110,7 @@ def build_gaps(
                 last_evidence_year=clean(row["last_evidence_year"]),
                 n_neighbours=int(row["n_neighbours"]),
                 neighbourhood_top_region=clean(row["neighbourhood_top_region"]),
+                neighbours=store.adjacency.get(row["region_id"], []),
             )
         )
         if limit and len(out) >= limit:

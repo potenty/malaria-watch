@@ -253,6 +253,7 @@ export interface GapRegion {
   last_evidence_year: number | null;
   n_neighbours: number;
   neighbourhood_top_region: string | null;
+  neighbours: string[];
 }
 
 export interface ComponentDefinition {

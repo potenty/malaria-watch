@@ -79,6 +79,11 @@ class Store:
         return pd.read_parquet(self.processed / "gap_components.parquet")
 
     @cached_property
+    def adjacency(self) -> dict[str, list[str]]:
+        """Admin-1 shared-border graph, used for the neighbourhood component."""
+        return json.loads((self.processed / "adjacency.json").read_text())
+
+    @cached_property
     def regions_geojson(self) -> dict:
         return json.loads((self.processed / "regions.geojson").read_text())
 
