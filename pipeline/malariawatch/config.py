@@ -57,6 +57,14 @@ EVIDENCE_INSUFFICIENT_N = 10.0
 #: admin-1 polygon (coastal or slightly offset coordinates).
 GEO_NEAREST_MAX_METRES = 50_000
 
+#: Douglas-Peucker tolerance in degrees for the served admin-1 geometry. The map
+#: is viewed at country-to-global zoom, where finer detail is invisible but
+#: costs megabytes of payload.
+GEOMETRY_SIMPLIFY_DEGREES = 0.02
+
+#: Coordinate rounding for the served geometry, about 100 m at the equator.
+GEOMETRY_PRECISION_DEGREES = 0.001
+
 GENES = ("pfhrp2", "pfhrp3", "dual")
 STREAMS = ("who_mtm", "pf7")
 
@@ -75,4 +83,5 @@ def analytic_parameters() -> dict[str, object]:
         "evidence_sufficient_ci_width": EVIDENCE_SUFFICIENT_CI_WIDTH,
         "evidence_insufficient_n": EVIDENCE_INSUFFICIENT_N,
         "geo_nearest_max_metres": GEO_NEAREST_MAX_METRES,
+        "geometry_simplify_degrees": GEOMETRY_SIMPLIFY_DEGREES,
     }

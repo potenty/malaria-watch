@@ -70,12 +70,26 @@ def run(verbose: bool = True) -> dict[str, object]:
         log(f"  wrote {path.relative_to(config.ROOT)} ({len(frame)} rows)")
 
     # Admin-1 geometry for the regions actually served, as GeoJSON for MapLibre.
-    served = admin1[admin1["region_id"].isin(regions_used["region_id"])]
-    geojson_path = config.PROCESSED / "regions.geojson"
-    served[["region_id", "adm0_a3", "admin", "name", "geometry"]].to_file(
-        geojson_path, driver="GeoJSON"
+    # Simplified: the map is viewed at country-to-global zoom, where full
+    # Natural Earth detail costs megabytes without being visible.
+    served = admin1[admin1["region_id"].isin(regions_used["region_id"])][
+        ["region_id", "adm0_a3", "admin", "name", "geometry"]
+    ].copy()
+    served["geometry"] = (
+        served.geometry.simplify(config.GEOMETRY_SIMPLIFY_DEGREES)
+        .make_valid()
+        .set_precision(config.GEOMETRY_PRECISION_DEGREES)
     )
-    log(f"  wrote {geojson_path.relative_to(config.ROOT)} ({len(served)} polygons)")
+    served = served[~served.geometry.is_empty & served.geometry.notna()]
+    geojson_path = config.PROCESSED / "regions.geojson"
+    if geojson_path.exists():
+        geojson_path.unlink()
+    served.to_file(geojson_path, driver="GeoJSON")
+    size_mb = geojson_path.stat().st_size / 1e6
+    log(
+        f"  wrote {geojson_path.relative_to(config.ROOT)} "
+        f"({len(served)} polygons, {size_mb:.1f} MB)"
+    )
 
     manifest = {
         "generated_at": datetime.now(timezone.utc).isoformat(),

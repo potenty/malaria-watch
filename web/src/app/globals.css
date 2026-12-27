@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+/*
+ * MalariaWatch design tokens.
+ *
+ * Signal colours are reserved for credible evidence above threshold. Regions
+ * with insufficient evidence use the neutral hatch, never the signal ramp, so a
+ * blind spot can never read as a low-risk finding.
+ */
+
+:root {
+  --canvas: #070b14;
+  --panel: #0e1626;
+  --panel-raised: #15213a;
+  --hairline: rgba(148, 163, 184, 0.14);
+  --hairline-strong: rgba(148, 163, 184, 0.26);
+
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  --accent: #2dd4bf;
+  --accent-bright: #22d3ee;
+
+  --signal-low: #f59e0b;
+  --signal-mid: #f97316;
+  --signal-high: #dc2626;
+
+  --unresolved: #334155;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-panel-raised: var(--panel-raised);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
+  --color-ink: var(--text-primary);
+  --color-ink-dim: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-bright: var(--accent-bright);
+  --color-signal-low: var(--signal-low);
+  --color-signal-mid: var(--signal-mid);
+  --color-signal-high: var(--signal-high);
+  --color-unresolved: var(--unresolved);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-plex-mono);
+}
+
+html,
+body {
+  background: var(--canvas);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Numerals align in dense tables. */
+.numeric {
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 11px uppercase label with wide tracking. */
+.label {
+  font-size: 11px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+}
+
+/* The insufficient-evidence treatment: diagonal hatch, off the signal ramp. */
+.hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(148, 163, 184, 0.22) 0,
+    rgba(148, 163, 184, 0.22) 1px,
+    transparent 1px,
+    transparent 5px
+  );
+}
+
+/* Restrained motion: 120-180ms, no entrance animation. */
+.transition-quick {
+  transition-property: color, background-color, border-color, opacity;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0.2, 1);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--canvas);
+}
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 5px;
+  border: 2px solid var(--canvas);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+.maplibregl-popup-content {
+  background: var(--panel-raised) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--hairline-strong) !important;
+  border-radius: 4px !important;
+  padding: 10px 12px !important;
+  font-size: 12px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+}
+.maplibregl-popup-tip {
+  border-top-color: var(--panel-raised) !important;
+  border-bottom-color: var(--panel-raised) !important;
+}
+.maplibregl-ctrl-group {
+  background: var(--panel-raised) !important;
+  border: 1px solid var(--hairline) !important;
+}
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--hairline) !important;
+}
+.maplibregl-ctrl button .maplibregl-ctrl-icon {
+  filter: invert(0.85);
+}
