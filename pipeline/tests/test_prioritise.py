@@ -164,16 +164,16 @@ def test_no_evidence_scores_higher_than_abundant_reassuring_evidence():
         gap_type=prioritise.GAP_NO_EVIDENCE,
         uncertainty=1.0,
         signal=0.0,
-        evidence_deficit=1.0,
-        staleness=1.0,
+        evidence_deficit=prioritise.decision_deficit(None),
+        staleness=prioritise.staleness_score(None),
         neighbourhood=0.0,
         callability_deficit=0.0,
     )
     well_surveyed = components(
         uncertainty=0.05,
         signal=0.01,
-        evidence_deficit=0.0,
-        staleness=0.1,
+        evidence_deficit=prioritise.decision_deficit(0.01),
+        staleness=prioritise.staleness_score(2025),
         neighbourhood=0.0,
         callability_deficit=0.0,
     )
@@ -182,13 +182,62 @@ def test_no_evidence_scores_higher_than_abundant_reassuring_evidence():
     assert blank_score["priority_score"] > surveyed_score["priority_score"]
 
 
-def test_evidence_deficit_is_maximal_with_no_samples():
-    assert 1.0 - min(1.0, 0.0 / prioritise.EVIDENCE_TARGET_N) == 1.0
+def test_decision_deficit_is_maximal_with_no_estimate():
+    """No usable estimate means the threshold question is wholly unresolved."""
+    assert prioritise.decision_deficit(None) == 1.0
+    assert prioritise.decision_deficit(float("nan")) == 1.0
 
 
-def test_staleness_saturates_rather_than_exceeding_one():
-    age = prioritise.STALENESS_SATURATION_YEARS * 3
-    assert min(1.0, age / prioritise.STALENESS_SATURATION_YEARS) == 1.0
+def test_decision_deficit_resolves_in_either_direction():
+    """DRpower's 0.95 cutoff, applied symmetrically, anchors 'resolved'."""
+    assert prioritise.decision_deficit(0.95) == pytest.approx(0.0)
+    assert prioritise.decision_deficit(0.99) == pytest.approx(0.0)
+    assert prioritise.decision_deficit(0.05) == pytest.approx(0.0)
+    assert prioritise.decision_deficit(0.001) == pytest.approx(0.0)
+
+
+def test_decision_deficit_peaks_at_maximal_ambiguity():
+    assert prioritise.decision_deficit(0.5) == pytest.approx(1.0)
+    assert prioritise.decision_deficit(0.5) > prioritise.decision_deficit(0.8)
+    assert prioritise.decision_deficit(0.8) > prioritise.decision_deficit(0.93)
+
+
+def test_decision_deficit_is_symmetric_about_one_half():
+    for offset in (0.1, 0.2, 0.35):
+        assert prioritise.decision_deficit(0.5 + offset) == pytest.approx(
+            prioritise.decision_deficit(0.5 - offset)
+        )
+
+
+def test_a_confident_low_call_is_not_a_surveillance_gap():
+    """Resolved-below must score zero deficit: the question has been answered."""
+    assert prioritise.decision_deficit(0.02) == 0.0
+
+
+def test_staleness_reuses_the_likelihood_half_life():
+    """One decay constant governs evidence ageing in both roles."""
+    from malariawatch import config, estimate
+
+    year = config.REFERENCE_YEAR - config.RECENCY_HALF_LIFE_YEARS
+    assert prioritise.staleness_score(year) == pytest.approx(0.5)
+    # Exactly the complement of the weight applied inside the likelihood.
+    for year in (1996, 2005, 2013, 2024):
+        assert prioritise.staleness_score(year) == pytest.approx(
+            1.0 - estimate.recency_weight(year)
+        )
+
+
+def test_staleness_is_bounded_and_monotone():
+    assert prioritise.staleness_score(None) == 1.0
+    assert prioritise.staleness_score(2026) == pytest.approx(0.0)
+    assert 0.0 < prioritise.staleness_score(2013) < 1.0
+    assert prioritise.staleness_score(1996) > prioritise.staleness_score(2024)
+
+
+def test_sample_size_anchor_is_the_current_who_figure_not_the_withdrawn_one():
+    """370 was withdrawn after numerical errors; the second edition says 300."""
+    assert prioritise.WHO_DOMAIN_SAMPLE_SIZE == 300.0
+    assert prioritise.WHO_SITES_PER_DOMAIN * prioritise.WHO_CASES_PER_SITE == 300
 
 
 # --- explainability -------------------------------------------------------

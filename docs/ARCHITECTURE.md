@@ -188,11 +188,42 @@ so the UI can render the full derivation for every region:
 
 | Component | Formula (sketch) | Rationale |
 |---|---|---|
-| `uncertainty` | normalised posterior CrI width for pfhrp2 | wide interval ⇒ sampling buys information |
-| `signal` | `P(prev > 5%)` from the posterior | credible chance of crossing the action threshold |
-| `evidence_deficit` | `1 − min(1, n_eff / n_target)`, plus full weight for zero-data regions | no-data scores *high*, never low |
-| `staleness` | `(current_year − last_year) / 10`, clipped | old evidence may not describe today |
-| `neighbourhood` | max `P(prev>5%)` among contiguous regions, decayed | deletions spread spatially |
+| `uncertainty` | posterior CrI width, clipped to [0,1] | wide interval ⇒ sampling buys information |
+| `signal` | `P(prev > 5%)` from the posterior | credible chance of being above the action threshold |
+| `evidence_deficit` | `1 − |P(>5%) − 0.5| / 0.45`, clipped; 1.0 with no estimate | **decision uncertainty**, see below |
+| `staleness` | `1 − exp(−ln2 · age / 10)` | the complement of the likelihood's recency weight, see below |
+| `neighbourhood` | `0.8 ×` max `P(prev>5%)` among contiguous regions | deletions spread spatially |
+| `callability_deficit` | share of genomic samples with no genotype call | sequencing that resolves nothing yields no evidence |
+| `burden` | pluggable, default weight **0.0** | optional child-burden weighting, see §3.1 |
+
+**Two constants were removed rather than tuned.** Both earlier versions used round numbers with no
+derivation — an effective-sample-size target of 100 and a staleness saturation of 20 years — which
+moved the ranking more than the weights did. They are replaced by quantities the problem already
+defines:
+
+*`evidence_deficit` is decision uncertainty, not sample-size shortfall.* The question surveillance
+exists to answer is whether a region is above the 5% threshold at which WHO's *Surveillance template
+protocol for pfhrp2/pfhrp3 gene deletions* has programmes consider moving away from HRP2-only RDTs.
+DRpower recommends a posterior cutoff of 0.95 for concluding prevalence is above a threshold
+("By default we recommend using a cutoff of 0.95 when turning this into a hypothesis test");
+applied symmetrically, 0.05 resolves it as below. The deficit is therefore how far
+`P(prevalence > 5%)` sits from either anchor: 0 when resolved in either direction, 1.0 at maximal
+ambiguity (p = 0.5) or when no estimate exists. A confidently-low region is *not* a surveillance
+gap — its question has been answered — which the old sample-size formulation could not express.
+
+*`staleness` reuses the likelihood's decay constant.* It is `1 − recency_weight(year)` under the
+same 10-year half-life applied inside the estimate (§3.1). This is intentionally one constant
+serving two complementary roles: inside the likelihood it weakens what old evidence tells us; here
+it states that nothing has been looked at recently. Changing the half-life now moves both
+consistently, instead of two independent knobs drifting apart.
+
+*Fallback sample-size anchor.* Where a raw per-domain sample-size target is still needed — chiefly
+the adaptive sampling engine — the anchor is **300 confirmed *P. falciparum* cases per domain
+(10 facilities × 30)**, from WHO's surveillance template protocol, second edition (2024). DRpower's
+independent power analysis arrives at the same figure (30 per site across 10 sites, 80% power at an
+assumed 10% prevalence and ICC 0.05). It is deliberately **not 370**: that figure came from the
+original 2020 Master Protocol and was withdrawn by WHO's January 2023 corrigenda after numerical
+errors were found in its derivation.
 
 Optionally multiplied by a **burden weight** (see §3.1), off by default and separately reported.
 

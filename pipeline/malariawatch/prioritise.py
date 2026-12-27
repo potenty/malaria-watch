@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, replace
 import geopandas as gpd
 import pandas as pd
 
-from . import config, vocab
+from . import config, estimate, vocab
 
 # --- gap typology ---------------------------------------------------------
 
@@ -113,24 +113,36 @@ COMPONENTS: tuple[ComponentSpec, ...] = (
     ),
     ComponentSpec(
         key="evidence_deficit",
-        label="Evidence deficit",
-        formula="1 − min(1, effective sample size ÷ 100); 1.0 when there is no usable survey",
+        label="Decision uncertainty",
+        formula=(
+            "1 − |P(prevalence > 5%) − 0.5| ÷ 0.45, clipped to [0, 1]; "
+            "1.0 when there is no usable estimate"
+        ),
         rationale=(
-            "How far the region falls short of a sample size that could support a "
-            "confident estimate. Regions with no usable evidence score the maximum — "
-            "absence of data is a reason to look, never a reason to relax."
+            "How far the evidence sits from a confident call in either direction against "
+            "the 5% threshold at which WHO's surveillance template protocol has "
+            "programmes consider switching away from HRP2-only RDTs. DRpower recommends "
+            "a posterior cutoff of 0.95 for concluding prevalence is above the threshold; "
+            "symmetrically, 0.05 resolves it as below. A region sitting between those "
+            "anchors has not yet answered the question the surveillance exists to answer, "
+            "and one with no usable estimate scores the maximum — absence of data is a "
+            "reason to look, never a reason to relax."
         ),
         default_weight=0.2,
     ),
     ComponentSpec(
         key="staleness",
         label="Evidence age",
-        formula="(reference year − most recent evidence year) ÷ 20, clipped to [0, 1]",
+        formula=(
+            "1 − exp(−ln2 × age ÷ 10), the complement of the recency weight applied "
+            "inside the likelihood (10-year half-life)"
+        ),
         rationale=(
             "Deletion prevalence is not static, so old evidence may no longer describe "
-            "the present. Complements the recency discount applied inside the estimate: "
-            "this term captures 'nothing has been looked at recently', the discount "
-            "captures 'what we found is no longer strong evidence'."
+            "the present. This is deliberately the same decay constant that discounts the "
+            "likelihood, serving two complementary roles: inside the estimate it weakens "
+            "what old evidence tells us, and here it states that nothing has been looked "
+            "at recently. One constant governs evidence ageing everywhere in the system."
         ),
         default_weight=0.15,
     ),
@@ -173,14 +185,60 @@ COMPONENTS: tuple[ComponentSpec, ...] = (
 
 COMPONENTS_BY_KEY = {c.key: c for c in COMPONENTS}
 
-#: Effective sample size treated as adequate for a confident estimate.
-EVIDENCE_TARGET_N = 100.0
+#: Fallback per-domain sample-size anchor, used only where a raw sample-size
+#: target is still needed (notably the adaptive sampling engine).
+#:
+#: 300 confirmed P. falciparum cases per sampling domain, as 10 health facilities
+#: x 30 cases, from WHO's *Surveillance template protocol for pfhrp2/pfhrp3 gene
+#: deletions*, second edition (2024). DRpower's own power analysis independently
+#: arrives at the same figure: 30 per site across 10 sites for 80% power at an
+#: assumed 10% prevalence and ICC 0.05.
+#:
+#: Deliberately **not** 370. That figure came from the original 2020 Master
+#: Protocol and was withdrawn: WHO's January 2023 corrigenda replaced it after
+#: numerical errors were found in its derivation, and DRpower shows that even the
+#: replacement of 600 reaches only ~0.61 power under WHO's CI-based rule.
+WHO_DOMAIN_SAMPLE_SIZE = 300.0
+WHO_SITES_PER_DOMAIN = 10
+WHO_CASES_PER_SITE = 30
 
-#: Years over which evidence age saturates the staleness component.
-STALENESS_SATURATION_YEARS = 20.0
+#: Posterior probability at which the 5% threshold question is treated as
+#: resolved. DRpower: "By default we recommend using a cutoff of 0.95 when
+#: turning this into a hypothesis test." Applied symmetrically, so 0.05 resolves
+#: the question as 'below threshold'.
+DECISION_CUTOFF = 0.95
 
 #: Decay applied to a neighbour's signal before it counts here.
 NEIGHBOUR_DECAY = 0.8
+
+
+def decision_deficit(p_above_threshold: float | None) -> float:
+    """How far the evidence sits from a confident call against the 5% threshold.
+
+    Returns 0.0 when the posterior resolves the question in either direction
+    (``p >= 0.95`` or ``p <= 0.05``), rising to 1.0 at maximal ambiguity
+    (``p = 0.5``). A region with no usable estimate is maximally unresolved.
+    """
+    if p_above_threshold is None or pd.isna(p_above_threshold):
+        return 1.0
+    reach = DECISION_CUTOFF - 0.5
+    return max(0.0, min(1.0, 1.0 - abs(float(p_above_threshold) - 0.5) / reach))
+
+
+def staleness_score(
+    last_year: int | None,
+    reference_year: int = config.REFERENCE_YEAR,
+    half_life: float = config.RECENCY_HALF_LIFE_YEARS,
+) -> float:
+    """Complement of the recency weight used inside the likelihood.
+
+    Intentionally the same decay constant as
+    :func:`malariawatch.estimate.recency_weight`, so a single constant governs
+    evidence ageing in both the estimate and the priority score.
+    """
+    if last_year is None:
+        return 1.0
+    return 1.0 - estimate.recency_weight(last_year, reference_year, half_life)
 
 
 @dataclass(frozen=True)
@@ -287,18 +345,33 @@ def build_components(
             else "no usable estimate, so no signal can be computed"
         )
 
-        # --- evidence deficit
+        # --- decision uncertainty against the 5% threshold
         n_eff = (
             float(est["n_effective"])
             if est is not None and pd.notna(est.get("n_effective"))
             else 0.0
         )
-        evidence_deficit = 1.0 - min(1.0, n_eff / EVIDENCE_TARGET_N)
-        evidence_basis = (
-            f"effective sample size {n_eff:.1f} against a target of {EVIDENCE_TARGET_N:.0f}"
-            if n_eff > 0
-            else "no survey evidence usable for prevalence estimation"
-        )
+        evidence_deficit = decision_deficit(p_above)
+        if p_above is None:
+            evidence_basis = (
+                "no usable estimate, so the 5% threshold question is entirely unresolved"
+            )
+        elif p_above >= DECISION_CUTOFF:
+            evidence_basis = (
+                f"resolved above the threshold: P(prevalence > 5%) = {p_above:.3f} "
+                f"exceeds the {DECISION_CUTOFF:.2f} cutoff"
+            )
+        elif p_above <= 1 - DECISION_CUTOFF:
+            evidence_basis = (
+                f"resolved below the threshold: P(prevalence > 5%) = {p_above:.3f} "
+                f"is under {1 - DECISION_CUTOFF:.2f}"
+            )
+        else:
+            evidence_basis = (
+                f"unresolved against the 5% threshold: P(prevalence > 5%) = {p_above:.3f} "
+                f"sits between the {1 - DECISION_CUTOFF:.2f} and {DECISION_CUTOFF:.2f} "
+                f"cutoffs, on an effective sample size of {n_eff:.1f}"
+            )
 
         # --- staleness
         last_years = [
@@ -310,13 +383,17 @@ def build_components(
             if y is not None and pd.notna(y)
         ]
         last_year = max(last_years) if last_years else None
+        staleness = staleness_score(last_year)
         if last_year is None:
-            staleness = 1.0
             staleness_basis = "no dated evidence of any kind"
         else:
             age = max(0, config.REFERENCE_YEAR - last_year)
-            staleness = min(1.0, age / STALENESS_SATURATION_YEARS)
-            staleness_basis = f"most recent evidence is from {last_year}, {age} years ago"
+            retained = 1.0 - staleness
+            staleness_basis = (
+                f"most recent evidence is from {last_year}, {age} years ago; "
+                f"a {config.RECENCY_HALF_LIFE_YEARS:.0f}-year half-life retains "
+                f"{retained * 100:.0f}% of its weight"
+            )
 
         # --- neighbourhood
         neighbours = adjacency.get(region_id, [])

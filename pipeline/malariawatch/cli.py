@@ -134,8 +134,11 @@ def run(verbose: bool = True) -> dict[str, object]:
                 }
                 for c in prioritise.COMPONENTS
             ],
-            "evidence_target_n": prioritise.EVIDENCE_TARGET_N,
-            "staleness_saturation_years": prioritise.STALENESS_SATURATION_YEARS,
+            "decision_cutoff": prioritise.DECISION_CUTOFF,
+            "who_domain_sample_size": prioritise.WHO_DOMAIN_SAMPLE_SIZE,
+            "who_sites_per_domain": prioritise.WHO_SITES_PER_DOMAIN,
+            "who_cases_per_site": prioritise.WHO_CASES_PER_SITE,
+            "staleness_half_life_years": config.RECENCY_HALF_LIFE_YEARS,
             "neighbour_decay": prioritise.NEIGHBOUR_DECAY,
         },
         "dropped": survey_drops + pf7_drops,
