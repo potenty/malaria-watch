@@ -148,6 +148,90 @@ geoBoundaries ADM1 is the fallback if name-matching against Pf7's `Admin level 1
 
 ---
 
+## 2b. Effective N after exclusions (computed, not estimated)
+
+The headline "295 studies" collapses substantially once the bias rules of §3 are applied. Measured
+exclusion cascade for **pfhrp2**:
+
+| Stage | Surveys | Δ |
+|---|---|---|
+| Rows with `discard = 0` | 287 | — |
+| drop `undefined` sentinel rows | 251 | −36 |
+| drop `discordant_only` | 224 | −27 |
+| drop `non_representative` | 223 | −1 |
+| drop `traveller_origin` | 218 | −5 |
+| drop `n_tested < 10` | **184** | −34 |
+
+**Effective N = 184 usable pfhrp2 prevalence surveys**, carrying **18,968 tests and 1,915
+deletions** across **40 countries and 146 sites** — 62% of the headline row count. Bias mix of the
+survivors: `unknown` 131, `representative` 50, `density_filtered` 3. The large `unknown` share
+(71%) is itself a finding: most MTM rows leave `TYPE_SAMPL_ANALYZED` blank, so representativeness
+is unverifiable for the majority of surviving evidence, and the app must say so rather than imply
+these are clean probability samples.
+
+**Admin-1 coverage** (real point-in-polygon join against Natural Earth 10m, 4,596 polygons;
+1 of 184 sites fell outside any polygon and resolved within 50 km by nearest-polygon):
+
+- **97 admin-1 regions have ≥1 usable pfhrp2 prevalence survey.**
+- Pf7 contributes genomic coverage for **95 admin-1 regions**.
+- **Only 19 regions have both** — Ghana ×5, Colombia ×3, India ×2, Mali ×2, plus Benin
+  Atlantique, Myanmar Kachin, Peru Loreto, Senegal Dakar, Sudan Khartoum, Tanzania Tanga,
+  Vietnam Gia Lai. (Lower bound: 34 of Pf7's 95 admin-1 names need fuzzy or coordinate
+  reconciliation against Natural Earth — e.g. `Kilifi`, `Quang Nam`, `Nzerekore` — so the true
+  overlap is ≥19 and will rise slightly after Phase 1 name reconciliation.)
+- **Union of regions with any usable evidence: ~173.**
+
+**This near-disjointness is a headline product finding, not a data-cleaning nuisance.** Prevalence
+evidence and genomic surveillance capacity are concentrated in *different places*. Roughly 80% of
+regions with genomic sampling have no usable deletion-prevalence survey, and ~80% of regions with
+a prevalence survey have no genomic surveillance. The platform should surface this explicitly as a
+coverage-mismatch layer.
+
+**Temporal distribution of the 184 usable surveys** (median year **2013**):
+
+| Period | Surveys | Tests |
+|---|---|---|
+| 1996–2005 | 18 | 690 |
+| 2006–2010 | 40 | 2,072 |
+| 2011–2015 | 86 | 7,638 |
+| 2016–2020 | 38 | 7,694 |
+| 2021–2024 | **2** | 874 |
+
+Only **two usable surveys since 2021**. Any claim about *current* deletion prevalence rests on
+evidence that is, at the median, 13 years old — which is why survey age must enter the estimate
+itself and not only the gap score (§3 rule 8, and `ARCHITECTURE.md` §3.1).
+
+## 2c. Child-burden layer — source verification
+
+Requested: under-5 malaria mortality or incidence joined to admin-1 regions as a prioritisation
+weight. **Verified by querying the live APIs:**
+
+| Source | Resolution | Verdict |
+|---|---|---|
+| WHO GHO (`MALARIA_EST_DEATHS`, `MALARIA_EST_CASES`, `MALARIA_EST_INCIDENCE`) | **country only** — 114 countries, 2000–2025, `SpatialDimType ∈ {COUNTRY, REGION, GLOBAL}` | live and working, but **no admin-1**; usable only as a national weight |
+| WHO GHO `MALARIA004` "under-five deaths from malaria", `WHS2_164` | — | **endpoints return zero rows**; the indicators are registered but empty |
+| MAP `Explorer:public_pf_data` survey points, age ≤10, ≥2010 | point, georeferenced | **too sparse**: 314 surveys, 14 countries, 28,129 examined — Zambia alone is 180. Unusable as a global weight |
+| **MAP `Malaria__202508_Global_Pf_Mortality_Count` / `_Rate`** | **~4.6 km raster (0.0417°), global, annual 2000–2024, EPSG:4326** | **available and fetch-verified** via WCS 2.0.1 GetCoverage; float32, nodata −9999, 3 bands (mean, lower, upper credible bound) |
+| **MAP `Malaria__202508_Global_Pf_Parasite_Rate`** (PfPR₂₋₁₀) | same grid, releases through 2026 | **available** — MAP's flagship child-focused indicator: parasite rate in children **aged 2–10** |
+
+**Conclusion: under-5 malaria *mortality* at admin-1 resolution does not exist in any public
+source checked.** Claiming such a layer would be fabricating specificity. Two genuinely available
+and finer-than-admin-1 layers support the user's intent, and will be labelled for exactly what
+they measure:
+
+1. **PfPR₂₋₁₀** — *P. falciparum* parasite rate in children aged 2–10. Genuinely child-specific,
+   the standard MAP transmission-intensity measure. Zonal mean per admin-1.
+2. **All-age *P. falciparum* mortality count** — burden magnitude. **Not age-stratified**; must
+   never be relabelled "under-5 deaths".
+
+A true under-5 count would additionally require age-structured population (WorldPop 5 km) —
+deferred, and only if it survives its own feasibility check.
+
+**Implementation caveat found during verification:** a GetCoverage request without an explicit
+`subset=time(...)` returns an unpinned year — a Ghana-area bbox summed to 41,255 deaths against
+WHO's ~12–19k national figure, consistent with an early-2000s slice. The time subset must be
+pinned explicitly and the chosen year recorded in the manifest.
+
 ## 3. Analytic rules fixed now (non-negotiable in code)
 
 1. **`uncallable` is never `nodel`.** Denominator for any frequency is callable calls only.
@@ -170,6 +254,14 @@ geoBoundaries ADM1 is the fallback if name-matching against Pf7's `Admin level 1
    and for MTM the citation URL.
 7. **Model output is labelled as model output.** Posterior estimates, information gain and
    scenario results are never styled like observed counts.
+8. **Survey age discounts the evidence, not the detection.** Old surveys contribute less weight to
+   prevalence estimates (time-decayed effective sample size, `ARCHITECTURE.md` §3.1), which widens
+   their credible intervals and raises their surveillance priority. A confirmed historical
+   detection, however, remains a confirmed detection — discounting never erases a positive finding
+   or reclassifies an old signal as "no signal".
+9. **Burden layers are labelled by what they actually measure.** The available data are all-age
+   *P. falciparum* mortality and PfPR₂₋₁₀ (ages 2–10). Neither may be presented as under-5
+   mortality. Burden weighting is a toggle, off by default, so the unweighted view always exists.
 
 ---
 

@@ -63,6 +63,11 @@ Gene           = Literal["pfhrp2", "pfhrp3", "dual"]
 **`regions.parquet`** — one row per region: `region_id, iso3, country, admin1, centroid_lat,
 centroid_lon, geometry_ref, area_km2, name_match_confidence`.
 
+**`burden.parquet`** — one row per region × year: `region_id, year, pfpr_2_10,
+pfpr_2_10_lower, pfpr_2_10_upper, pf_mortality_count, pf_mortality_count_lower,
+pf_mortality_count_upper, pixels_valid, source_release`. Age basis is carried as metadata so the
+UI can never mislabel it; see §3.1.
+
 **`surveys.parquet`** — one row per WHO MTM study × gene (tidy long form):
 `survey_id, region_id, site_name, lat, lon, year_start, year_end, gene, n_tested, n_deleted,
 survey_type, patient_type, deletion_status, ascertainment_bias (enum), include_in_prevalence
@@ -78,8 +83,9 @@ first_year, last_year, n_studies, median_pct_callable`.
 population, sample_type, fws, pfhrp2_call, pfhrp3_call, dual_call`.
 
 **`estimates.parquet`** — one row per region × gene × stream:
-`region_id, gene, stream, n, k, observed_frequency, posterior_mean, ci_lower, ci_upper, ci_width,
-p_above_threshold, n_effective, evidence_class`, where
+`region_id, gene, stream, n, k, observed_frequency, n_effective, posterior_mean, ci_lower,
+ci_upper, ci_width, posterior_mean_undiscounted, ci_lower_undiscounted, ci_upper_undiscounted,
+p_above_threshold, mean_survey_year, recency_half_life, evidence_class`, where
 `evidence_class ∈ {sufficient, limited, insufficient_evidence, detection_only}`.
 
 ### JSON model outputs
@@ -109,6 +115,53 @@ Per region × gene × stream, with `k` deletions among `n` callable/tested:
 - **Observed frequency (`k/n`) and posterior mean are stored and displayed as separate fields**,
   always, in both API and UI.
 
+#### Recency discounting — survey age enters the estimate, not just the score
+
+Deletion prevalence is not static, and the usable evidence has a **median year of 2013 with only
+two surveys since 2021** (see `DATA_FEASIBILITY.md` §2b). A 1996 survey is weaker evidence about
+today than a 2024 one, so age is applied to the **likelihood weight**, not bolted on afterwards:
+
+```
+w(t)      = exp(−λ · (t_now − t_survey)),   λ = ln 2 / H,   H = 10-year half-life (configurable)
+n_eff_age = Σ_s w(t_s) · n_s          k_eff_age = Σ_s w(t_s) · k_s
+```
+
+then the cluster adjustment of the previous paragraph is applied to `n_eff_age`. This is a
+standard power-prior / discounted-likelihood construction. Under `H = 10`: a 2024 survey keeps
+~0.87 weight, 2013 ≈ 0.41, 1996 ≈ 0.13.
+
+Three consequences, all deliberate:
+- Old evidence yields **wider credible intervals**, so the `uncertainty` component of the gap
+  score rises automatically. Recency therefore feeds prioritisation *through the statistics*,
+  rather than only through the separate `staleness` term — the two are complementary, with
+  `staleness` capturing "nothing has been looked at recently" and the discount capturing "what we
+  did find is no longer strong evidence".
+- **A confirmed detection is never discounted away.** Discounting applies to prevalence
+  estimation only. `evidence_class = detection_only` and the confirmed-detection map markers are
+  driven by the raw record, so an old positive finding stays visible and stays a signal. Nothing
+  in this scheme may move a region toward "no signal" because its evidence aged.
+- The **undiscounted posterior is computed and returned alongside** (`posterior_mean_undiscounted`,
+  `ci_*_undiscounted`), the half-life is recorded in the manifest, and `H` is swept in the Phase 5
+  robustness analysis. Users can see exactly what the discount did.
+
+#### Burden weighting — optional, labelled, off by default
+
+A separate toggleable term, never folded silently into the base score. Verified available at
+finer-than-admin-1 resolution (`DATA_FEASIBILITY.md` §2c): MAP `Pf_Parasite_Rate` (**PfPR₂₋₁₀**,
+children aged 2–10) and `Pf_Mortality_Count` (**all-age**), both ~4.6 km annual rasters via WCS,
+aggregated to admin-1 by zonal statistics (mean for rates, sum for counts), with the credible
+bounds carried through.
+
+Rationale for offering it: malaria is a leading cause of death in children under five, and a
+false-negative RDT is most lethal in that group — so a moderate deletion signal where many
+children are at risk may legitimately outrank a stronger signal where few are.
+
+Rules: **neither layer may be labelled "under-5 mortality"** — no such public admin-1 dataset
+exists, and the UI states the age basis of whichever layer is active. The weighting is **off by
+default** so the unweighted view is always the reference, it multiplies the composite score rather
+than replacing any component, and the weighted and unweighted ranks are shown together so the
+user can see what burden weighting changed.
+
 Hierarchical/spatial pooling (partial pooling across neighbouring regions) is **deferred**: with
 251 usable surveys it risks smoothing away the exact isolated signals the platform exists to
 surface. Revisit only if Phase 5 validation shows it helps, and only with PyMC and a documented
@@ -127,6 +180,8 @@ so the UI can render the full derivation for every region:
 | `evidence_deficit` | `1 − min(1, n_eff / n_target)`, plus full weight for zero-data regions | no-data scores *high*, never low |
 | `staleness` | `(current_year − last_year) / 10`, clipped | old evidence may not describe today |
 | `neighbourhood` | max `P(prev>5%)` among contiguous regions, decayed | deletions spread spatially |
+
+Optionally multiplied by a **burden weight** (see §3.1), off by default and separately reported.
 
 Weights are user-adjustable in the UI with the preset shown as "default framework". Every region
 card states, in sentences, *which data produced each component* (e.g. "no genomic samples since
@@ -185,7 +240,7 @@ FastAPI, Pydantic v2 models, OpenAPI → TypeScript client generation. All respo
 | GET | `/api/meta` | dataset inventory, snapshot dates, global counters, pipeline manifest |
 | GET | `/api/regions` | region list + estimates; filters `gene`, `stream`, `evidence_class`, `country` |
 | GET | `/api/regions/{region_id}` | full dossier: counts, per-gene estimates, surveys with citations, Pf7 callability, evidence timeline, limitations |
-| GET | `/api/map/layers/{layer}` | values joined to geometry for the six layers (`pfhrp2`, `pfhrp3`, `dual`, `sample_density`, `coverage`, `uncertainty`) |
+| GET | `/api/map/layers/{layer}` | values joined to geometry for the six layers (`pfhrp2`, `pfhrp3`, `dual`, `sample_density`, `coverage`, `uncertainty`), plus `coverage_mismatch` and the optional `burden` layer |
 | GET | `/api/alerts` | derived surveillance alerts — only rule-based, each with its triggering data |
 | GET | `/api/gaps` | prioritised regions with full component breakdown; accepts weight overrides |
 | POST | `/api/sampling/allocate` | `{budget, strategy, objective, gene, geo_focus, constraints}` → allocation + comparison against baselines |
