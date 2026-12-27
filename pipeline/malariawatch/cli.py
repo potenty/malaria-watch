@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
-from . import config, estimate, geo, ingest, sources
+from . import config, estimate, geo, ingest, prioritise, sources
 
 
 def _git_sha() -> str | None:
@@ -57,12 +57,21 @@ def run(verbose: bool = True) -> dict[str, object]:
     )
     log(f"  {len(regions_used)} regions with any evidence")
 
+    log("Scoring surveillance gaps ...")
+    adjacency = prioritise.build_adjacency(admin1, set(regions_used["region_id"]))
+    components = prioritise.build_components(
+        regions_used, estimates, pf7_calls, adjacency
+    )
+    gap_counts = components["gap_type"].value_counts().to_dict()
+    log(f"  {len(components)} regions scored; gap types {gap_counts}")
+
     tables = {
         "regions": regions_used,
         "surveys": surveys.drop(columns=[c for c in ["geometry"] if c in surveys]),
         "pf7_calls": pf7_calls,
         "pf7_samples_slim": pf7_slim,
         "estimates": estimates,
+        "gap_components": components,
     }
     for name, frame in tables.items():
         path = config.PROCESSED / f"{name}.parquet"
@@ -91,6 +100,10 @@ def run(verbose: bool = True) -> dict[str, object]:
         f"({len(served)} polygons, {size_mb:.1f} MB)"
     )
 
+    adjacency_path = config.PROCESSED / "adjacency.json"
+    adjacency_path.write_text(json.dumps(adjacency))
+    log(f"  wrote {adjacency_path.relative_to(config.ROOT)}")
+
     manifest = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "pipeline_git_sha": _git_sha(),
@@ -109,6 +122,22 @@ def run(verbose: bool = True) -> dict[str, object]:
         "parameters": config.analytic_parameters(),
         "row_counts": {name: int(len(frame)) for name, frame in tables.items()},
         "survey_rows_usable_for_prevalence": int(len(usable)),
+        "gap_type_counts": {str(k): int(v) for k, v in gap_counts.items()},
+        "prioritisation": {
+            "components": [
+                {
+                    "key": c.key,
+                    "label": c.label,
+                    "formula": c.formula,
+                    "default_weight": c.default_weight,
+                    "available": c.available,
+                }
+                for c in prioritise.COMPONENTS
+            ],
+            "evidence_target_n": prioritise.EVIDENCE_TARGET_N,
+            "staleness_saturation_years": prioritise.STALENESS_SATURATION_YEARS,
+            "neighbour_decay": prioritise.NEIGHBOUR_DECAY,
+        },
         "dropped": survey_drops + pf7_drops,
     }
     manifest_path = config.PROCESSED / "manifest.json"

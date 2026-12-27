@@ -144,28 +144,41 @@ Three consequences, all deliberate:
   `ci_*_undiscounted`), the half-life is recorded in the manifest, and `H` is swept in the Phase 5
   robustness analysis. Users can see exactly what the discount did.
 
-#### Burden weighting — optional, labelled, off by default
+#### Burden weighting — optional, labelled, off by default, relative-only
 
-A separate toggleable term, never folded silently into the base score. Verified available at
-finer-than-admin-1 resolution (`DATA_FEASIBILITY.md` §2c): MAP `Pf_Parasite_Rate` (**PfPR₂₋₁₀**,
-children aged 2–10) and `Pf_Mortality_Count` (**all-age**), both ~4.6 km annual rasters via WCS,
-aggregated to admin-1 by zonal statistics (mean for rates, sum for counts), with the credible
-bounds carried through.
+A **pluggable component** with default weight **0.0**, so the unweighted ranking is the reference
+view and wiring the data in later requires no rework. Until the rasters are ingested the component
+reports `available: false` and a null value; it contributes nothing and the remaining weights
+renormalise, so turning it on cannot silently rescale historical scores. Supplying a value is the
+only thing needed to activate it.
 
-Rationale for offering it: malaria is a leading cause of death in children under five, and a
-false-negative RDT is most lethal in that group — so a moderate deletion signal where many
+Verified available at finer-than-admin-1 resolution (`DATA_FEASIBILITY.md` §2c): MAP
+`Pf_Parasite_Rate` (**PfPR₂₋₁₀**) and `Pf_Mortality_Count`, ~4.6 km annual rasters via WCS,
+aggregated to admin-1 by zonal statistics with the credible bounds carried through.
+
+Rationale for offering it: malaria is a leading cause of death in young children, and a
+false-negative RDT is most consequential in that group — so a moderate deletion signal where many
 children are at risk may legitimately outrank a stronger signal where few are.
 
-Rules: **neither layer may be labelled "under-5 mortality"** — no such public admin-1 dataset
-exists, and the UI states the age basis of whichever layer is active. The weighting is **off by
-default** so the unweighted view is always the reference, it multiplies the composite score rather
-than replacing any component, and the weighted and unweighted ranks are shown together so the
-user can see what burden weighting changed.
+**Three binding constraints on this layer.**
 
-Hierarchical/spatial pooling (partial pooling across neighbouring regions) is **deferred**: with
-251 usable surveys it risks smoothing away the exact isolated signals the platform exists to
-surface. Revisit only if Phase 5 validation shows it helps, and only with PyMC and a documented
-posterior-predictive check.
+1. **Relative ranking only — never absolute counts.** The rasters are modelled surfaces, and a
+   test aggregation over a Ghana-area bounding box summed to 41,255 deaths against WHO's ~12–19k
+   national figure. Even with the year pinned, these values are used **only** to rank regions
+   against one another, as a normalised rank. The application must **never display an absolute
+   death count** derived from them, and must **never reconcile them against WHO figures**, which
+   would invite a false equivalence between a modelled surface and a reported statistic. The
+   limitation is stated wherever the layer appears.
+2. **PfPR₂₋₁₀ is labelled exactly as what it is**: the *P. falciparum* parasite rate in children
+   **aged 2–10**. It is **not** under-5 mortality, not an under-5 anything, and not a death rate.
+   No public admin-1 under-5 malaria mortality dataset exists (§2c), so the narrower honest claim
+   stands in place of the broader false one.
+3. **`Pf_Mortality_Count` is all-age** and may never be presented as a child or under-5 figure. If
+   used at all it enters only as a relative rank, under the same no-absolute-values rule.
+
+Weighting multiplies into the composite score rather than replacing any component, and the
+weighted and unweighted rankings are shown together so the user can see what burden weighting
+changed.
 
 ### 3.2 Surveillance gap prioritisation — transparent, additive, inspectable
 

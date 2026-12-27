@@ -36,3 +36,6 @@ export const getAlerts = (limit = 12) =>
   get<Alert[]>(`/api/alerts?limit=${limit}`);
 
 export { BASE as API_BASE };
+
+export const getGaps = (gene: Gene = "pfhrp2") =>
+  get<import("./types").GapsResponse>(`/api/gaps?gene=${gene}`);

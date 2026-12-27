@@ -75,6 +75,10 @@ class Store:
         return pd.read_parquet(self.processed / "estimates.parquet")
 
     @cached_property
+    def gap_components(self) -> pd.DataFrame:
+        return pd.read_parquet(self.processed / "gap_components.parquet")
+
+    @cached_property
     def regions_geojson(self) -> dict:
         return json.loads((self.processed / "regions.geojson").read_text())
 

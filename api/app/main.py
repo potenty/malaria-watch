@@ -10,9 +10,11 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import gaps as gaps_module
 from . import layers
 from .models import (
     Alert,
+    GapsResponse,
     Estimate,
     EvidenceTimelinePoint,
     Gene,
@@ -334,6 +336,40 @@ def map_layer(layer: MapLayer, gene: Gene = "pfhrp2") -> MapLayerResponse:
 def map_geometry() -> dict:
     """Admin-1 polygons for the regions that carry evidence."""
     return store.regions_geojson
+
+
+@app.get("/api/gaps", response_model=GapsResponse)
+def gaps(
+    gene: Gene = "pfhrp2",
+    limit: int | None = Query(None, ge=1, le=500),
+    gap_type: str | None = None,
+    uncertainty: float | None = Query(None, ge=0, le=1),
+    signal: float | None = Query(None, ge=0, le=1),
+    evidence_deficit: float | None = Query(None, ge=0, le=1),
+    staleness: float | None = Query(None, ge=0, le=1),
+    neighbourhood: float | None = Query(None, ge=0, le=1),
+    callability_deficit: float | None = Query(None, ge=0, le=1),
+    burden: float | None = Query(None, ge=0, le=1),
+) -> GapsResponse:
+    """Prioritised surveillance gaps, with every score fully decomposed.
+
+    Component weights may be overridden per request; omitted components keep
+    their default. ``burden`` defaults to 0, so the unweighted ranking is the
+    reference view.
+    """
+    overrides = {
+        "uncertainty": uncertainty,
+        "signal": signal,
+        "evidence_deficit": evidence_deficit,
+        "staleness": staleness,
+        "neighbourhood": neighbourhood,
+        "callability_deficit": callability_deficit,
+        "burden": burden,
+    }
+    overrides = {k: v for k, v in overrides.items() if v is not None}
+    return gaps_module.build_gaps(
+        gene=gene, overrides=overrides, limit=limit, gap_type=gap_type
+    )
 
 
 @app.get("/api/alerts", response_model=list[Alert])

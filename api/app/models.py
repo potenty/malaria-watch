@@ -225,3 +225,93 @@ class Alert(BaseModel):
     detail: str
     rule: str = Field(description="The rule that fired, stated explicitly.")
     evidence: dict[str, float | int | str | None]
+
+
+# --- surveillance gap prioritisation -------------------------------------
+
+GapType = Literal["both_streams", "genomic_only", "survey_only", "no_evidence"]
+
+
+class ComponentContribution(BaseModel):
+    """One scoring component, with everything needed to audit it."""
+
+    key: str
+    label: str
+    value: float | None = Field(
+        None, description="Component value in [0, 1]. Null when unavailable."
+    )
+    weight: float
+    contribution: float | None = Field(
+        None, description="weight x value, before renormalisation."
+    )
+    normalised_contribution: float | None = Field(
+        None, description="Share of the final score this component accounts for."
+    )
+    available: bool = Field(
+        description=(
+            "False when the underlying data are not wired up. Unavailable "
+            "components contribute nothing and the weights renormalise."
+        )
+    )
+    basis: str | None = Field(
+        None, description="The specific data that produced this value."
+    )
+    formula: str
+    rationale: str
+
+
+class GapRegion(BaseModel):
+    region_id: str
+    country: str
+    admin1: str
+    centroid_lat: float
+    centroid_lon: float
+
+    gap_type: GapType
+    gap_type_label: str
+    gap_type_explanation: str
+
+    has_survey_evidence: bool
+    has_genomic_samples: bool
+    evidence_class: EvidenceClass
+
+    priority_score: float = Field(
+        description="Weighted mean of the available components, in [0, 1]."
+    )
+    rank: int
+    effective_weight_total: float
+    components: list[ComponentContribution]
+    rationale: str
+
+    n_effective: float | None
+    last_evidence_year: int | None
+    n_neighbours: int
+    neighbourhood_top_region: str | None
+
+
+class ComponentDefinition(BaseModel):
+    key: str
+    label: str
+    formula: str
+    rationale: str
+    default_weight: float
+    available: bool
+    unavailable_reason: str | None = None
+
+
+class GapTypeSummary(BaseModel):
+    gap_type: GapType
+    label: str
+    explanation: str
+    count: int
+
+
+class GapsResponse(BaseModel):
+    gene: Gene
+    kind: ValueKind = "estimate"
+    weights: dict[str, float]
+    weights_are_default: bool
+    definitions: list[ComponentDefinition]
+    gap_types: list[GapTypeSummary]
+    regions: list[GapRegion]
+    notes: list[str]

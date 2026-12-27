@@ -46,6 +46,17 @@ otherwise.
    model-based expectations under stated assumptions, not predicted field outcomes.
 9. **No arbitrary risk scores.** Every priority score decomposes into published component formulas,
    and the API returns the component values and contributions so the UI can show the derivation.
+   Gap *type* — which evidence streams reach a region — is reported as a categorical finding
+   alongside the score, because a region that is sequenced but never surveyed is a specific and
+   differently-actionable gap from one that is neither.
+10. **Burden layers: relative ranking only, labelled by exactly what they measure.** MAP's rasters
+   are modelled surfaces whose absolute values do not reconcile with WHO national figures (a
+   Ghana-area test aggregation gave 41,255 deaths against WHO's ~12–19k). They may be used **only**
+   as a normalised rank. Never display an absolute death count from them, and never reconcile them
+   against WHO figures in the interface. **PfPR₂₋₁₀ is the parasite rate in children aged 2–10** —
+   never call it under-5 mortality or any under-5 measure; `Pf_Mortality_Count` is all-age. No
+   public admin-1 under-5 malaria mortality dataset exists, and a narrower honest claim is always
+   preferred to a broader false one. Burden weighting defaults to 0 and is a pluggable component.
 
 ---
 

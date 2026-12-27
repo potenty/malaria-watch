@@ -181,3 +181,73 @@ export interface Alert {
   rule: string;
   evidence: Record<string, number | string | null>;
 }
+
+export type GapType =
+  | "both_streams"
+  | "genomic_only"
+  | "survey_only"
+  | "no_evidence";
+
+export interface ComponentContribution {
+  key: string;
+  label: string;
+  value: number | null;
+  weight: number;
+  contribution: number | null;
+  normalised_contribution: number | null;
+  available: boolean;
+  basis: string | null;
+  formula: string;
+  rationale: string;
+}
+
+export interface GapRegion {
+  region_id: string;
+  country: string;
+  admin1: string;
+  centroid_lat: number;
+  centroid_lon: number;
+  gap_type: GapType;
+  gap_type_label: string;
+  gap_type_explanation: string;
+  has_survey_evidence: boolean;
+  has_genomic_samples: boolean;
+  evidence_class: EvidenceClass;
+  priority_score: number;
+  rank: number;
+  effective_weight_total: number;
+  components: ComponentContribution[];
+  rationale: string;
+  n_effective: number | null;
+  last_evidence_year: number | null;
+  n_neighbours: number;
+  neighbourhood_top_region: string | null;
+}
+
+export interface ComponentDefinition {
+  key: string;
+  label: string;
+  formula: string;
+  rationale: string;
+  default_weight: number;
+  available: boolean;
+  unavailable_reason: string | null;
+}
+
+export interface GapTypeSummary {
+  gap_type: GapType;
+  label: string;
+  explanation: string;
+  count: number;
+}
+
+export interface GapsResponse {
+  gene: Gene;
+  kind: ValueKind;
+  weights: Record<string, number>;
+  weights_are_default: boolean;
+  definitions: ComponentDefinition[];
+  gap_types: GapTypeSummary[];
+  regions: GapRegion[];
+  notes: string[];
+}

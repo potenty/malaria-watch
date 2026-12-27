@@ -1,18 +1,26 @@
-import { PhasePlaceholder } from "@/components/phase-placeholder";
+import { GapExplorer } from "@/components/gap-explorer";
+import { getGaps } from "@/lib/api";
 
-export default function GapsPage() {
+export const revalidate = 300;
+
+export default async function GapsPage() {
+  const gaps = await getGaps("pfhrp2");
+
   return (
-    <PhasePlaceholder
-      title="Surveillance gap identification"
-      phase="Phase 3"
-      summary="Where additional genomic surveillance would be most valuable, and why — with every score decomposed into the data that produced it."
-      planned={[
-        "Five scored components, each with a published formula: estimate uncertainty, credible signal above the 5% threshold, evidence deficit, staleness, and neighbouring-region signal.",
-        "Regions with no usable evidence score high, never low: insufficient data is a reason to look, not a reason to relax.",
-        "User-adjustable component weights, with the default framework labelled as such and the weighted and unweighted rankings shown together.",
-        "Per-region derivation in plain sentences naming the contributing data — sample counts, callability, last year sampled, neighbouring signal.",
-        "Optional burden weighting from MAP PfPR2-10 and all-age Pf mortality rasters, off by default and labelled by the age basis each actually measures.",
-      ]}
-    />
+    <div className="mx-auto max-w-[1400px] px-5 py-6 lg:px-8">
+      <header className="mb-5">
+        <h1 className="text-[20px] font-semibold tracking-tight text-ink">
+          Surveillance gap identification
+        </h1>
+        <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-ink-dim">
+          Where additional pfhrp2 surveillance would be most valuable, and why.
+          Every score decomposes into named components with published formulas and
+          the specific data behind each one — a region is never simply assigned a
+          risk rating.
+        </p>
+      </header>
+
+      <GapExplorer initial={gaps} />
+    </div>
   );
 }
