@@ -251,12 +251,17 @@ def allocate(
     min_batch: int = MIN_BATCH_PER_REGION,
     region_cap: int = DEFAULT_REGION_CAP,
     seed: int = 0,
+    region_caps: dict[str, int] | None = None,
 ) -> dict[str, int]:
     """Allocate ``budget`` samples across candidates under one strategy.
 
     Returns region_id -> samples allocated. Allocations below ``min_batch`` are
     dropped and their budget redistributed, since deploying fewer samples than a
     single health facility's caseload is not operationally meaningful.
+
+    ``region_caps`` optionally tightens the cap for individual regions. The
+    retrospective validation uses it so that no strategy can be credited with
+    revealing more held-out data than a region actually has.
     """
     if not candidates or budget <= 0:
         return {}
@@ -265,10 +270,15 @@ def allocate(
     if n_batches == 0:
         return {}
 
+    caps = {
+        c.region_id: min(region_cap, (region_caps or {}).get(c.region_id, region_cap))
+        for c in candidates
+    }
+
     if strategy == "adaptive":
-        raw = _allocate_adaptive(candidates, n_batches, objective, region_cap)
+        raw = _allocate_adaptive(candidates, n_batches, objective, caps)
     else:
-        raw = _allocate_baseline(candidates, n_batches, strategy, region_cap, seed)
+        raw = _allocate_baseline(candidates, n_batches, strategy, caps, seed)
 
     return _enforce_min_batch(raw, min_batch, budget)
 
@@ -277,7 +287,7 @@ def _allocate_adaptive(
     candidates: list[Candidate],
     n_batches: int,
     objective: Objective,
-    region_cap: int,
+    caps: dict[str, int],
 ) -> dict[str, int]:
     """Greedy marginal gain: each batch to the region that gains most now.
 
@@ -291,7 +301,7 @@ def _allocate_adaptive(
 
     heap: list[tuple[float, int, str]] = []
     for candidate in candidates:
-        if BATCH_SIZE > region_cap:
+        if BATCH_SIZE > caps.get(candidate.region_id, 0):
             continue
         gain = expected_information_gain(
             candidate.alpha, candidate.beta, BATCH_SIZE, objective
@@ -305,7 +315,7 @@ def _allocate_adaptive(
             if entry_version != version[region_id]:
                 continue  # stale: this region has been allocated to since
             alpha, beta, allocated = state[region_id]
-            if allocated + BATCH_SIZE > region_cap:
+            if allocated + BATCH_SIZE > caps.get(region_id, 0):
                 continue  # at capacity; drop it from consideration
             chosen = (region_id, -neg_gain)
             break
@@ -322,7 +332,7 @@ def _allocate_adaptive(
         state[region_id] = [new_alpha, new_beta, allocated + BATCH_SIZE]
         version[region_id] += 1
 
-        if allocated + 2 * BATCH_SIZE <= region_cap:
+        if allocated + 2 * BATCH_SIZE <= caps.get(region_id, 0):
             next_gain = expected_information_gain(
                 new_alpha, new_beta, BATCH_SIZE, objective
             )
@@ -339,7 +349,7 @@ def _allocate_baseline(
     candidates: list[Candidate],
     n_batches: int,
     strategy: Strategy,
-    region_cap: int,
+    caps: dict[str, int],
     seed: int,
 ) -> dict[str, int]:
     rng = np.random.default_rng(seed)
@@ -366,7 +376,7 @@ def _allocate_baseline(
     exact = share * n_batches
     floors = np.floor(exact).astype(int)
     for candidate, count in zip(candidates, floors):
-        capped = min(int(count) * BATCH_SIZE, region_cap)
+        capped = min(int(count) * BATCH_SIZE, caps.get(candidate.region_id, 0))
         if capped > 0:
             allocation[candidate.region_id] = capped
         remaining -= int(count)
@@ -377,7 +387,7 @@ def _allocate_baseline(
             break
         candidate = candidates[index]
         current = allocation.get(candidate.region_id, 0)
-        if current + BATCH_SIZE <= region_cap:
+        if current + BATCH_SIZE <= caps.get(candidate.region_id, 0):
             allocation[candidate.region_id] = current + BATCH_SIZE
             remaining -= 1
 

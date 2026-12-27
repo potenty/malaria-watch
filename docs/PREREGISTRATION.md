@@ -180,6 +180,25 @@ nothing itself.
 
 ## 9. Deviations from this plan
 
-*To be completed after the experiment. If empty, there were none.*
+Completed after the experiment.
 
-- None.
+**Deviations from the analysis plan: none.** Every element of §4–§7 was executed
+as written: 200 seeds, the four-budget grid, the primary endpoint at B = 900,
+all seven strategies, all six falsification criteria, and the decision rule
+applied mechanically rather than by judgement.
+
+**One addition, clearly marked.** The *budget-dependence* of the best objective
+was not pre-registered. Having seen the summary table, the crossover between
+objectives across the budget grid was an obvious question, so it was computed —
+and is reported in a separate `exploratory_budget_trend` block, labelled
+"exploratory, not pre-registered" in the artefact and in the interface. It is
+not a confirmatory test and did not influence the default-setting rule, which
+used only the pre-registered primary endpoint at B = 900.
+
+**A result the plan did not anticipate.** §7's rule names whichever objective
+clears the bar on the primary endpoint. All three adaptive objectives cleared
+it, and the one with the lowest decision-error rate was `entropy`, not
+`decision` — even though `decision` is the objective that explicitly optimises
+the threshold question. The rule was applied as written and the default is
+`entropy`. This was neither predicted nor preferred; it is what the pre-committed
+criterion selected.
