@@ -138,3 +138,56 @@ body {
 .maplibregl-ctrl button .maplibregl-ctrl-icon {
   filter: invert(0.85);
 }
+
+/* Range input, styled to match the panel chrome. The thumb is the accent so
+   that the control reads as live rather than decorative. */
+.mw-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0%,
+    var(--accent) var(--fill, 0%),
+    #1e293b var(--fill, 0%),
+    #1e293b 100%
+  );
+  background-color: #1e293b;
+  cursor: pointer;
+  outline: none;
+}
+
+.mw-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--panel);
+  box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.45);
+  transition: transform 140ms ease;
+}
+
+.mw-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+.mw-slider::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--panel);
+}
+
+.mw-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mw-slider::-webkit-slider-thumb {
+    transition: none;
+  }
+}

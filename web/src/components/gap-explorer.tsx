@@ -20,7 +20,13 @@ const GAP_TYPE_SHORT: Record<GapType, string> = {
   both_streams: "Both streams",
 };
 
-function ComponentBars({ region }: { region: GapRegion }) {
+function ComponentBars({
+  region,
+  rationales,
+}: {
+  region: GapRegion;
+  rationales: Map<string, string>;
+}) {
   const shown = region.components.filter((c) => c.available || c.weight > 0);
   return (
     <div className="space-y-2">
@@ -29,7 +35,10 @@ function ComponentBars({ region }: { region: GapRegion }) {
         return (
           <div key={component.key}>
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-[11.5px] text-ink-dim" title={component.rationale}>
+              <span
+                className="text-[11.5px] text-ink-dim"
+                title={rationales.get(component.key)}
+              >
                 {component.label}
                 {!component.available && (
                   <span className="ml-1.5 text-[10px] text-ink-muted">
@@ -107,6 +116,12 @@ export function GapExplorer({ initial }: { initial: GapsResponse }) {
 
   const rows = data.regions.filter(
     (r) => filter === "all" || r.gap_type === filter,
+  );
+
+  // Formula and rationale are served once per component in `definitions`,
+  // not repeated on every region's contribution.
+  const rationales = new Map(
+    data.definitions.map((definition) => [definition.key, definition.rationale]),
   );
 
   return (
@@ -303,7 +318,7 @@ export function GapExplorer({ initial }: { initial: GapsResponse }) {
                         </span>
                       </div>
 
-                      <ComponentBars region={region} />
+                      <ComponentBars region={region} rationales={rationales} />
 
                       <div className="mt-3 flex items-center justify-between gap-3 border-t border-hairline pt-2.5">
                         <span className="text-[10.5px] text-ink-muted">

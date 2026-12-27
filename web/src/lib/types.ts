@@ -9,6 +9,8 @@ export type EvidenceClass =
   | "insufficient_evidence"
   | "detection_only";
 export type MapLayerName =
+  | "gap_type"
+  | "priority"
   | "pfhrp2"
   | "pfhrp3"
   | "dual"
@@ -152,6 +154,26 @@ export interface RegionDetail {
   limitations: string[];
 }
 
+export interface EvidenceDetail {
+  country: string;
+  admin1: string;
+  gap_type: string | null;
+  gap_type_label: string | null;
+  observed_frequency: number | null;
+  posterior_mean: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  n_tested: number | null;
+  n_effective: number | null;
+  n_genomic_samples: number | null;
+  n_uncallable: number | null;
+  callability_rate: number | null;
+  last_evidence_year: number | null;
+  priority_score: number | null;
+  evidence_class: EvidenceClass | null;
+  top_driver: string | null;
+}
+
 export interface MapFeatureValue {
   region_id: string;
   value: number | null;
@@ -159,6 +181,8 @@ export interface MapFeatureValue {
   kind: ValueKind;
   label: string;
   on_colour_ramp: boolean;
+  category: string | null;
+  detail: EvidenceDetail | null;
 }
 
 export interface MapLayerResponse {
@@ -170,6 +194,15 @@ export interface MapLayerResponse {
   kind: ValueKind;
   values: MapFeatureValue[];
   legend_note: string;
+  categorical: boolean;
+  legend: {
+    category: string;
+    colour: string;
+    texture: "dots" | "none";
+    label: string;
+    reading: string;
+    count: string;
+  }[];
 }
 
 export interface Alert {
@@ -197,8 +230,6 @@ export interface ComponentContribution {
   normalised_contribution: number | null;
   available: boolean;
   basis: string | null;
-  formula: string;
-  rationale: string;
 }
 
 export interface GapRegion {

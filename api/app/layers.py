@@ -8,8 +8,48 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .models import Alert, Gene, MapFeatureValue, MapLayer, MapLayerResponse
+from .gaps import build_gaps
+from .models import (
+    Alert,
+    EvidenceDetail,
+    Gene,
+    MapFeatureValue,
+    MapLayer,
+    MapLayerResponse,
+)
 from .store import GENES, clean, clean_int, store
+
+# The gap typology is a 2x2 of two independent evidence streams, so it is
+# encoded compositionally rather than as four arbitrary hues: fill carries
+# whether a prevalence survey reaches the region, texture carries whether
+# genomic sampling does. Four hues in this palette could not be made
+# colourblind-safe without borrowing the amber->red signal ramp, which is
+# reserved for credible evidence above threshold.
+SURVEY_FILL = "#14b8a6"
+NO_SURVEY_FILL = "#334155"
+
+GAP_TYPE_ENCODING = {
+    "both_streams": (SURVEY_FILL, "dots"),
+    "survey_only": (SURVEY_FILL, "none"),
+    "genomic_only": (NO_SURVEY_FILL, "dots"),
+    "no_evidence": (NO_SURVEY_FILL, "none"),
+}
+
+GAP_TYPE_COLOURS = {k: v[0] for k, v in GAP_TYPE_ENCODING.items()}
+
+GAP_TYPE_SHORT = {
+    "genomic_only": "Sequenced, never surveyed",
+    "survey_only": "Surveyed, no genomics",
+    "no_evidence": "Neither stream",
+    "both_streams": "Both streams",
+}
+
+GAP_TYPE_READING = {
+    "both_streams": "Prevalence survey and genomic sampling both reach it",
+    "survey_only": "A prevalence survey reaches it; no genomic sampling",
+    "genomic_only": "Genomic sampling reaches it; no usable prevalence survey",
+    "no_evidence": "Neither stream reaches it — not low risk, simply unmeasured",
+}
 
 GENE_LABELS = {"pfhrp2": "pfhrp2", "pfhrp3": "pfhrp3", "dual": "pfhrp2 + pfhrp3"}
 
@@ -25,9 +65,149 @@ def _on_ramp(evidence_class: str | None) -> bool:
     return evidence_class is not None and evidence_class not in OFF_RAMP_CLASSES
 
 
+def _evidence_index(gene: str) -> dict[str, dict]:
+    """Per-region evidence summary used for hover detail and the gap layers."""
+    gaps = build_gaps(gene=gene)
+    regions = store.regions.set_index("region_id")
+    pf7 = store.pf7_calls[store.pf7_calls["gene"] == gene].set_index("region_id")
+    mtm = store.estimates[
+        (store.estimates["stream"] == "who_mtm") & (store.estimates["gene"] == gene)
+    ].set_index("region_id")
+
+    index: dict[str, dict] = {}
+    for region in gaps.regions:
+        rid = region.region_id
+        row = regions.loc[rid] if rid in regions.index else None
+        est = mtm.loc[rid] if rid in mtm.index else None
+        calls = pf7.loc[rid] if rid in pf7.index else None
+        drivers = [
+            c for c in region.components if c.contribution not in (None, 0)
+        ]
+        drivers.sort(key=lambda c: c.contribution or 0, reverse=True)
+        index[rid] = {
+            "gap_type": region.gap_type,
+            "gap_type_label": region.gap_type_label,
+            "priority_score": region.priority_score,
+            "evidence_class": region.evidence_class,
+            "last_evidence_year": region.last_evidence_year,
+            "top_driver": (
+                f"{drivers[0].label}: {drivers[0].basis}" if drivers else None
+            ),
+            "detail": EvidenceDetail(
+                country=str(row["country"]) if row is not None else "",
+                admin1=str(row["admin1"]) if row is not None else "",
+                gap_type=region.gap_type,
+                gap_type_label=region.gap_type_label,
+                observed_frequency=clean(est["observed_frequency"]) if est is not None else None,
+                posterior_mean=clean(est["posterior_mean"]) if est is not None else None,
+                ci_lower=clean(est["ci_lower"]) if est is not None else None,
+                ci_upper=clean(est["ci_upper"]) if est is not None else None,
+                n_tested=clean(est["n"]) if est is not None else None,
+                n_effective=clean(est["n_effective"]) if est is not None else None,
+                n_genomic_samples=clean_int(calls["n_samples"]) if calls is not None else None,
+                n_uncallable=clean_int(calls["n_uncallable"]) if calls is not None else None,
+                callability_rate=clean(calls["callability_rate"]) if calls is not None else None,
+                last_evidence_year=region.last_evidence_year,
+                priority_score=region.priority_score,
+                evidence_class=region.evidence_class,
+                top_driver=(
+                    f"{drivers[0].label}: {drivers[0].basis}" if drivers else None
+                ),
+            ),
+        }
+    return index
+
+
 def build_layer(layer: MapLayer, gene: Gene) -> MapLayerResponse:
     regions = store.regions
     values: list[MapFeatureValue] = []
+    evidence = _evidence_index(gene if layer not in GENES else layer)
+
+    def detail_for(region_id: str):
+        return evidence.get(region_id, {}).get("detail")
+
+    if layer == "gap_type":
+        for _, row in regions.iterrows():
+            info = evidence.get(row["region_id"], {})
+            gap_type = info.get("gap_type", "no_evidence")
+            values.append(
+                MapFeatureValue(
+                    region_id=row["region_id"],
+                    value=None,
+                    evidence_class=info.get("evidence_class"),
+                    kind="observed",
+                    label=GAP_TYPE_SHORT.get(gap_type, "Unknown"),
+                    on_colour_ramp=True,
+                    category=gap_type,
+                    detail=detail_for(row["region_id"]),
+                )
+            )
+        counts: dict[str, int] = {}
+        for v in values:
+            counts[v.category or "no_evidence"] = counts.get(v.category or "no_evidence", 0) + 1
+        return MapLayerResponse(
+            layer="gap_type",
+            gene=gene,
+            title="Which evidence streams reach each region",
+            description=(
+                "Prevalence surveys and genomic surveillance are concentrated in "
+                "different places. A region that is sequenced but never surveyed is a "
+                "specific and differently-actionable gap from one that is neither. "
+                "Fill shows whether a prevalence survey reaches the region; the dot "
+                "overlay shows whether genomic sampling does."
+            ),
+            unit="evidence streams present",
+            kind="observed",
+            values=values,
+            categorical=True,
+            legend=[
+                {
+                    "category": key,
+                    "colour": GAP_TYPE_ENCODING[key][0],
+                    "texture": GAP_TYPE_ENCODING[key][1],
+                    "label": GAP_TYPE_SHORT[key],
+                    "reading": GAP_TYPE_READING[key],
+                    "count": str(counts.get(key, 0)),
+                }
+                for key in ("both_streams", "genomic_only", "survey_only", "no_evidence")
+            ],
+            legend_note=(
+                f"Only {counts.get('both_streams', 0)} regions carry both streams."
+            ),
+        )
+
+    if layer == "priority":
+        for _, row in regions.iterrows():
+            info = evidence.get(row["region_id"], {})
+            score = info.get("priority_score")
+            values.append(
+                MapFeatureValue(
+                    region_id=row["region_id"],
+                    value=score,
+                    evidence_class=info.get("evidence_class"),
+                    kind="estimate",
+                    label=(
+                        f"Priority {score:.3f} — {info.get('top_driver', '')}"
+                        if score is not None
+                        else "Not scored"
+                    ),
+                    on_colour_ramp=score is not None,
+                    detail=detail_for(row["region_id"]),
+                )
+            )
+        return MapLayerResponse(
+            layer="priority",
+            gene=gene,
+            title="Surveillance priority",
+            description=(
+                "Weighted mean of the gap-score components under the default framework. "
+                "Ranks regions against one another; not a prevalence estimate."
+            ),
+            unit="priority score",
+            kind="estimate",
+            values=values,
+            legend_note=HATCH_NOTE,
+        )
 
     if layer in GENES:
         gene = layer  # type: ignore[assignment]
@@ -42,6 +222,7 @@ def build_layer(layer: MapLayer, gene: Gene) -> MapLayerResponse:
                         kind="estimate",
                         label="No usable prevalence survey",
                         on_colour_ramp=False,
+                        detail=detail_for(row["region_id"]),
                     )
                 )
                 continue
@@ -64,6 +245,7 @@ def build_layer(layer: MapLayer, gene: Gene) -> MapLayerResponse:
                     kind="estimate",
                     label=label,
                     on_colour_ramp=on_ramp,
+                    detail=detail_for(row["region_id"]),
                 )
             )
         return MapLayerResponse(
@@ -92,6 +274,7 @@ def build_layer(layer: MapLayer, gene: Gene) -> MapLayerResponse:
                     kind="observed",
                     label=f"{n} genomic samples",
                     on_colour_ramp=n > 0,
+                    detail=detail_for(row["region_id"]),
                 )
             )
         return MapLayerResponse(
@@ -122,6 +305,7 @@ def build_layer(layer: MapLayer, gene: Gene) -> MapLayerResponse:
                     kind="observed",
                     label=label,
                     on_colour_ramp=rate is not None,
+                    detail=detail_for(row["region_id"]),
                 )
             )
         return MapLayerResponse(
@@ -155,6 +339,7 @@ def build_layer(layer: MapLayer, gene: Gene) -> MapLayerResponse:
                     kind="estimate",
                     label=label,
                     on_colour_ramp=width is not None,
+                    detail=detail_for(row["region_id"]),
                 )
             )
         return MapLayerResponse(
@@ -191,6 +376,7 @@ def build_layer(layer: MapLayer, gene: Gene) -> MapLayerResponse:
                 kind="observed",
                 label=label,
                 on_colour_ramp=True,
+                detail=detail_for(row["region_id"]),
             )
         )
     return MapLayerResponse(

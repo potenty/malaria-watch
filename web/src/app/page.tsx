@@ -1,7 +1,15 @@
 import Link from "next/link";
-import { MapExplorer } from "@/components/map-explorer";
+import { IntelligenceConsole } from "@/components/intelligence-console";
 import { Counter, EvidenceBadge, Panel, num, pct } from "@/components/primitives";
-import { getAlerts, getGeometry, getLayer, getMeta, getRegions } from "@/lib/api";
+import { IntervalBar } from "@/components/visuals";
+import {
+  getAlerts,
+  getGaps,
+  getGeometry,
+  getLayer,
+  getMeta,
+  getRegions,
+} from "@/lib/api";
 
 export const revalidate = 300;
 
@@ -12,12 +20,13 @@ const SEVERITY_STYLE = {
 } as const;
 
 export default async function Dashboard() {
-  const [meta, geometry, layer, alerts, regions] = await Promise.all([
+  const [meta, geometry, layer, alerts, regions, gaps] = await Promise.all([
     getMeta(),
     getGeometry(),
-    getLayer("pfhrp2"),
+    getLayer("gap_type"),
     getAlerts(8),
     getRegions("pfhrp2"),
+    getGaps("pfhrp2"),
   ]);
 
   const ranked = regions
@@ -81,7 +90,11 @@ export default async function Dashboard() {
       </div>
 
       <div className="mb-5">
-        <MapExplorer geometry={geometry} initialLayer={layer} />
+        <IntelligenceConsole
+          initialGaps={gaps}
+          initialLayer={layer}
+          geometry={geometry}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.15fr_1fr]">
@@ -194,7 +207,9 @@ export default async function Dashboard() {
                   <th className="label pb-2 font-normal">Region</th>
                   <th className="label pb-2 text-right font-normal">Observed</th>
                   <th className="label pb-2 text-right font-normal">Estimated</th>
-                  <th className="label pb-2 text-right font-normal">95% CrI</th>
+                  <th className="label pb-2 font-normal" style={{ minWidth: 150 }}>
+                    95% credible interval
+                  </th>
                   <th className="label pb-2 text-right font-normal">P(&gt;5%)</th>
                   <th className="label pb-2 text-right font-normal">Tested</th>
                   <th className="label pb-2 pl-4 font-normal">Evidence</th>
@@ -225,8 +240,13 @@ export default async function Dashboard() {
                       <td className="numeric py-2 text-right text-[12px] text-accent">
                         {pct(e.posterior_mean)}
                       </td>
-                      <td className="numeric py-2 text-right text-[11.5px] text-ink-muted">
-                        {pct(e.ci_lower)}–{pct(e.ci_upper)}
+                      <td className="py-2 pr-3" style={{ minWidth: 150 }}>
+                        <IntervalBar
+                          lower={e.ci_lower}
+                          upper={e.ci_upper}
+                          mean={e.posterior_mean}
+                          observed={e.observed_frequency}
+                        />
                       </td>
                       <td className="numeric py-2 text-right text-[12px] text-ink">
                         {e.p_above_threshold?.toFixed(2)}
@@ -244,10 +264,12 @@ export default async function Dashboard() {
             </table>
           </div>
           <p className="mt-3 text-[11px] leading-snug text-ink-muted">
-            Observed frequency is the measured count ratio. Estimated prevalence is
-            a Beta-Binomial posterior, cluster-adjusted and recency-discounted —
-            the two are different quantities and are never substituted for one
-            another.
+            Observed frequency is the measured count ratio (the dot on each bar).
+            Estimated prevalence is a Beta-Binomial posterior, cluster-adjusted and
+            recency-discounted (the tick) — the two are different quantities and
+            are never substituted for one another. The bar spans the 95% credible
+            interval against a 0–100% scale, with the 5% WHO threshold marked, so
+            a region whose interval is too wide to act on looks that way.
           </p>
         </Panel>
       </div>

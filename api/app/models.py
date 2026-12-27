@@ -18,6 +18,7 @@ EvidenceClass = Literal[
     "sufficient", "limited", "insufficient_evidence", "detection_only"
 ]
 MapLayer = Literal[
+    "gap_type",
     "pfhrp2",
     "pfhrp3",
     "dual",
@@ -25,6 +26,7 @@ MapLayer = Literal[
     "coverage",
     "uncertainty",
     "coverage_mismatch",
+    "priority",
 ]
 
 
@@ -190,6 +192,28 @@ class RegionDetail(BaseModel):
     limitations: list[str]
 
 
+class EvidenceDetail(BaseModel):
+    """Compact evidence summary shown on region hover."""
+
+    country: str
+    admin1: str
+    gap_type: str | None = None
+    gap_type_label: str | None = None
+    observed_frequency: float | None = None
+    posterior_mean: float | None = None
+    ci_lower: float | None = None
+    ci_upper: float | None = None
+    n_tested: float | None = None
+    n_effective: float | None = None
+    n_genomic_samples: int | None = None
+    n_uncallable: int | None = None
+    callability_rate: float | None = None
+    last_evidence_year: int | None = None
+    priority_score: float | None = None
+    evidence_class: EvidenceClass | None = None
+    top_driver: str | None = None
+
+
 class MapFeatureValue(BaseModel):
     region_id: str
     value: float | None
@@ -202,6 +226,10 @@ class MapFeatureValue(BaseModel):
             "must render as a neutral hatch rather than on the signal ramp."
         )
     )
+    category: str | None = Field(
+        None, description="Categorical class for discrete layers such as gap_type."
+    )
+    detail: EvidenceDetail | None = None
 
 
 class MapLayerResponse(BaseModel):
@@ -213,6 +241,8 @@ class MapLayerResponse(BaseModel):
     kind: ValueKind
     values: list[MapFeatureValue]
     legend_note: str
+    categorical: bool = False
+    legend: list[dict[str, str]] = Field(default_factory=list)
 
 
 class Alert(BaseModel):
@@ -256,8 +286,9 @@ class ComponentContribution(BaseModel):
     basis: str | None = Field(
         None, description="The specific data that produced this value."
     )
-    formula: str
-    rationale: str
+    # formula and rationale are deliberately NOT repeated here: they are
+    # identical for every region and are served once in `definitions`, keyed by
+    # `key`. Repeating them per region added ~500 KB to the response.
 
 
 class GapRegion(BaseModel):

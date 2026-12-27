@@ -95,7 +95,16 @@ def build_gaps(
                 priority_score=priority,
                 rank=rank,
                 effective_weight_total=scored["effective_weight_total"],
-                components=[ComponentContribution(**c) for c in scored["components"]],
+                components=[
+                    ComponentContribution(
+                        **{
+                            k: v
+                            for k, v in c.items()
+                            if k not in ("formula", "rationale")
+                        }
+                    )
+                    for c in scored["components"]
+                ],
                 rationale=prioritise.rationale(row, scored),
                 n_effective=clean(row["n_effective"]),
                 last_evidence_year=clean(row["last_evidence_year"]),

@@ -2,15 +2,21 @@
 
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useEffect, useRef } from "react";
-import type { MapLayerResponse } from "@/lib/types";
+import { useEffect, useRef, useState } from "react";
+import { BASEMAPS, BASEMAP_ORDER, type BasemapId } from "@/lib/basemaps";
+import type { EvidenceDetail, MapLayerResponse } from "@/lib/types";
 
 /**
  * Admin-1 choropleth.
  *
  * The central rendering rule: a region whose `on_colour_ramp` is false is drawn
- * in the neutral unresolved fill with a hatch overlay, never on the signal
- * ramp. Insufficient evidence must not be able to look like low risk.
+ * in the neutral unresolved fill, never on the signal ramp. Insufficient
+ * evidence must not be able to look like low risk.
+ *
+ * The gap-type layer is encoded compositionally — fill for survey evidence,
+ * a dot overlay for genomic sampling — because the typology is a 2x2 of two
+ * independent streams, and because four colourblind-safe hues were not
+ * available without borrowing the reserved signal ramp.
  */
 
 const SIGNAL_RAMP: [number, string][] = [
@@ -36,11 +42,74 @@ const MISMATCH_COLOURS: Record<number, string> = {
   3: "#2dd4bf",
 };
 
-function rampFor(layer: MapLayerResponse): maplibregl.ExpressionSpecification {
-  const values = layer.values
-    .filter((v) => v.on_colour_ramp && v.value !== null)
-    .map((v) => v.value as number);
-  const max = values.length ? Math.max(...values) : 1;
+const UNRESOLVED_FILL = "#334155";
+
+/** A small dot tile, used as the genomic-sampling texture channel. */
+function dotPattern(size = 8): ImageData {
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = "rgba(240,253,250,0.85)";
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, 1.15, 0, Math.PI * 2);
+  ctx.fill();
+  return ctx.getImageData(0, 0, size, size);
+}
+
+function emptyPattern(): ImageData {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, 1, 1);
+  return ctx.getImageData(0, 0, 1, 1);
+}
+
+function buildStyle(basemapId: BasemapId): maplibregl.StyleSpecification {
+  const basemap = BASEMAPS[basemapId];
+  const sources: Record<string, unknown> = {};
+  const layers: unknown[] = [
+    {
+      id: "background",
+      type: "background",
+      paint: {
+        "background-color": basemapId === "dark" ? "#070b14" : "#0b1220",
+      },
+    },
+  ];
+
+  if (basemap.tiles) {
+    sources.basemap = {
+      type: "raster",
+      tiles: basemap.tiles,
+      tileSize: 256,
+      maxzoom: 16,
+      attribution: basemap.attribution,
+    };
+    layers.push({ id: "basemap", type: "raster", source: "basemap" });
+  }
+
+  return {
+    version: 8,
+    sources,
+    layers,
+  } as unknown as maplibregl.StyleSpecification;
+}
+
+function fillColour(layer: MapLayerResponse): maplibregl.ExpressionSpecification {
+  if (layer.categorical) {
+    const match: unknown[] = [
+      "match",
+      ["coalesce", ["feature-state", "category"], "none"],
+    ];
+    for (const entry of layer.legend) {
+      match.push(entry.category, entry.colour);
+    }
+    match.push(UNRESOLVED_FILL);
+    return match as unknown as maplibregl.ExpressionSpecification;
+  }
 
   if (layer.layer === "coverage_mismatch") {
     return [
@@ -54,9 +123,14 @@ function rampFor(layer: MapLayerResponse): maplibregl.ExpressionSpecification {
       MISMATCH_COLOURS[1],
       0,
       MISMATCH_COLOURS[0],
-      "var(--unresolved)",
+      UNRESOLVED_FILL,
     ] as unknown as maplibregl.ExpressionSpecification;
   }
+
+  const values = layer.values
+    .filter((v) => v.on_colour_ramp && v.value !== null)
+    .map((v) => v.value as number);
+  const max = values.length ? Math.max(...values) : 1;
 
   const isPrevalence = ["pfhrp2", "pfhrp3", "dual"].includes(layer.layer);
   const stops = isPrevalence ? SIGNAL_RAMP : SEQUENTIAL_RAMP;
@@ -70,142 +144,164 @@ function rampFor(layer: MapLayerResponse): maplibregl.ExpressionSpecification {
   for (const [stop, colour] of stops) {
     interpolation.push(stop * scale, colour);
   }
-  return interpolation as maplibregl.ExpressionSpecification;
+
+  return [
+    "case",
+    ["!", ["coalesce", ["feature-state", "onRamp"], false]],
+    UNRESOLVED_FILL,
+    interpolation,
+  ] as unknown as maplibregl.ExpressionSpecification;
+}
+
+/** Dot texture only where the layer's own encoding asks for it. */
+function patternExpression(
+  layer: MapLayerResponse,
+): maplibregl.ExpressionSpecification | string {
+  const dotted = layer.legend
+    .filter((entry) => entry.texture === "dots")
+    .map((entry) => entry.category);
+  if (!layer.categorical || dotted.length === 0) return "mw-empty";
+
+  const match: unknown[] = [
+    "match",
+    ["coalesce", ["feature-state", "category"], "none"],
+  ];
+  for (const category of dotted) {
+    match.push(category, "mw-dots");
+  }
+  match.push("mw-empty");
+  return match as unknown as maplibregl.ExpressionSpecification;
 }
 
 export function RegionMap({
   geometry,
   layer,
   onSelect,
-  height = 520,
+  onHover,
+  height = 560,
+  showBasemapSwitch = true,
 }: {
   geometry: GeoJSON.FeatureCollection;
   layer: MapLayerResponse;
   onSelect?: (regionId: string) => void;
+  onHover?: (detail: EvidenceDetail | null) => void;
   height?: number;
+  showBasemapSwitch?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const selectRef = useRef(onSelect);
+  const hoverRef = useRef(onHover);
+  const layerRef = useRef(layer);
+  const basemapRef = useRef<BasemapId>("dark");
+  const [basemap, setBasemap] = useState<BasemapId>("dark");
 
-  // Keep the latest callback without re-creating the map.
   useEffect(() => {
     selectRef.current = onSelect;
-  }, [onSelect]);
+    hoverRef.current = onHover;
+    layerRef.current = layer;
+    basemapRef.current = basemap;
+  }, [onSelect, onHover, layer, basemap]);
 
-  // Create the map once.
+  // Create the map once. Data layers are (re)attached whenever a style loads,
+  // since setStyle discards sources and layers.
   useEffect(() => {
     if (!container.current || mapRef.current) return;
 
     const map = new maplibregl.Map({
       container: container.current,
-      style: {
-        version: 8,
-        sources: {},
-        layers: [
-          {
-            id: "background",
-            type: "background",
-            paint: { "background-color": "#070b14" },
-          },
-        ],
-        glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
-      },
+      style: buildStyle("dark"),
       center: [20, 5],
       zoom: 1.6,
+      minZoom: 1,
+      maxZoom: 9,
       attributionControl: false,
     });
+    mapRef.current = map;
 
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    map.addControl(
+      new maplibregl.NavigationControl({ showCompass: false }),
+      "top-right",
+    );
     map.addControl(
       new maplibregl.AttributionControl({
         compact: true,
         customAttribution:
-          "Boundaries: Natural Earth · Data: WHO Malaria Threats Map, MalariaGEN Pf7",
+          "Data: WHO Malaria Threats Map, MalariaGEN Pf7 · Boundaries: Natural Earth",
       }),
       "bottom-right",
     );
 
-    map.on("load", () => {
+    const attachData = () => {
+      if (!map.getImage("mw-dots")) map.addImage("mw-dots", dotPattern());
+      if (!map.getImage("mw-empty")) map.addImage("mw-empty", emptyPattern());
+      if (map.getSource("regions")) return;
+
+      const current = layerRef.current;
+      const style = BASEMAPS[basemapRef.current];
+
       map.addSource("regions", {
         type: "geojson",
         data: geometry,
         promoteId: "region_id",
       });
-
       map.addLayer({
         id: "regions-fill",
         type: "fill",
         source: "regions",
         paint: {
-          "fill-color": "#1e293b",
-          "fill-opacity": 0.85,
+          "fill-color": fillColour(current),
+          "fill-opacity": style.fillOpacity,
         },
       });
-
-      // Hatch overlay for regions that are off the colour ramp.
       map.addLayer({
-        id: "regions-unresolved",
+        id: "regions-texture",
         type: "fill",
         source: "regions",
-        filter: ["!", ["coalesce", ["feature-state", "onRamp"], false]],
         paint: {
-          "fill-color": "#334155",
-          "fill-opacity": 0.92,
+          "fill-pattern": patternExpression(current),
+          "fill-opacity": 0.9,
         },
       });
-
       map.addLayer({
         id: "regions-outline",
         type: "line",
         source: "regions",
-        paint: {
-          "line-color": "rgba(148,163,184,0.35)",
-          "line-width": 0.5,
-        },
+        paint: { "line-color": style.outline, "line-width": 0.5 },
       });
-
       map.addLayer({
         id: "regions-hover",
         type: "line",
         source: "regions",
         filter: ["==", ["id"], ""],
-        paint: { "line-color": "#2dd4bf", "line-width": 1.6 },
+        paint: { "line-color": "#f0fdfa", "line-width": 1.8 },
       });
+      pushState(map, current);
+    };
 
-      mapRef.current = map;
-    });
-
-    const popup = new maplibregl.Popup({
-      closeButton: false,
-      closeOnClick: false,
-      offset: 8,
-    });
+    // attachData is idempotent, so both paths are safe. The immediate call
+    // covers the case where the style resolved before the listener attached;
+    // the event covers every later setStyle, which discards sources.
+    map.on("style.load", attachData);
+    if (map.isStyleLoaded()) attachData();
 
     map.on("mousemove", "regions-fill", (event: maplibregl.MapLayerMouseEvent) => {
       const feature = event.features?.[0];
       if (!feature) return;
       map.getCanvas().style.cursor = "pointer";
       map.setFilter("regions-hover", ["==", ["id"], feature.id as string]);
-      const state = map.getFeatureState({
-        source: "regions",
-        id: feature.id as string | number,
-      }) as { label?: string };
-      const props = feature.properties as { name?: string; admin?: string };
-      popup
-        .setLngLat(event.lngLat)
-        .setHTML(
-          `<div style="font-weight:600;margin-bottom:2px">${props.name ?? ""}</div>` +
-            `<div style="color:#94a3b8;font-size:11px">${props.admin ?? ""}</div>` +
-            `<div style="margin-top:6px">${state.label ?? "No data"}</div>`,
-        )
-        .addTo(map);
+      const match = layerRef.current.values.find(
+        (v) => v.region_id === String(feature.id),
+      );
+      hoverRef.current?.(match?.detail ?? null);
     });
 
     map.on("mouseleave", "regions-fill", () => {
       map.getCanvas().style.cursor = "";
-      map.setFilter("regions-hover", ["==", ["id"], ""]);
-      popup.remove();
+      if (map.getLayer("regions-hover")) {
+        map.setFilter("regions-hover", ["==", ["id"], ""]);
+      }
+      hoverRef.current?.(null);
     });
 
     map.on("click", "regions-fill", (event: maplibregl.MapLayerMouseEvent) => {
@@ -214,7 +310,6 @@ export function RegionMap({
     });
 
     return () => {
-      popup.remove();
       map.remove();
       mapRef.current = null;
     };
@@ -222,49 +317,85 @@ export function RegionMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Push layer values into feature state and repaint.
+  // Swap the basemap. Data layers are re-added by the style.load handler.
   useEffect(() => {
     const map = mapRef.current;
+    if (!map) return;
+    const desired = buildStyle(basemap);
+    // setStyle drops sources; the style.load handler re-attaches them.
+    map.setStyle(desired);
+  }, [basemap]);
+
+  // Repaint when the selected layer changes.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
     const apply = () => {
       const current = mapRef.current;
-      if (!current || !current.getSource("regions")) return;
-      for (const value of layer.values) {
-        current.setFeatureState(
-          { source: "regions", id: value.region_id },
-          {
-            value: value.value,
-            onRamp: value.on_colour_ramp,
-            label: value.label,
-          },
-        );
-      }
-      current.setPaintProperty("regions-fill", "fill-color", rampFor(layer));
-      current.setFilter("regions-unresolved", [
-        "!",
-        ["coalesce", ["feature-state", "onRamp"], false],
-      ]);
+      if (!current || !current.getLayer("regions-fill")) return false;
+      current.setPaintProperty("regions-fill", "fill-color", fillColour(layer));
+      current.setPaintProperty(
+        "regions-fill",
+        "fill-opacity",
+        BASEMAPS[basemap].fillOpacity,
+      );
+      current.setPaintProperty(
+        "regions-texture",
+        "fill-pattern",
+        patternExpression(layer),
+      );
+      current.setPaintProperty("regions-outline", "line-color", BASEMAPS[basemap].outline);
+      pushState(current, layer);
+      return true;
     };
 
-    if (map?.isStyleLoaded() && map.getSource("regions")) {
-      apply();
-    } else {
-      const handle = setInterval(() => {
-        if (mapRef.current?.getSource("regions")) {
-          apply();
-          clearInterval(handle);
-        }
-      }, 120);
-      return () => clearInterval(handle);
-    }
-  }, [layer]);
+    if (apply()) return;
+    const handle = setInterval(() => {
+      if (apply()) clearInterval(handle);
+    }, 120);
+    return () => clearInterval(handle);
+  }, [layer, basemap]);
 
   return (
     <div className="relative">
       <div
         ref={container}
         style={{ height }}
-        className="w-full overflow-hidden rounded-sm"
+        className="w-full overflow-hidden rounded-sm bg-canvas"
       />
+      {showBasemapSwitch && (
+        <div className="absolute top-3 left-3 flex overflow-hidden rounded-sm border border-hairline-strong bg-panel/90 backdrop-blur">
+          {BASEMAP_ORDER.map((id) => (
+            <button
+              key={id}
+              onClick={() => setBasemap(id)}
+              aria-pressed={basemap === id}
+              className={`transition-quick px-2.5 py-1 text-[11px] ${
+                basemap === id
+                  ? "bg-accent/15 text-accent"
+                  : "text-ink-dim hover:text-ink"
+              }`}
+            >
+              {BASEMAPS[id].label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
+}
+
+function pushState(map: maplibregl.Map, layer: MapLayerResponse) {
+  if (!map.getSource("regions")) return;
+  for (const value of layer.values) {
+    map.setFeatureState(
+      { source: "regions", id: value.region_id },
+      {
+        value: value.value,
+        onRamp: value.on_colour_ramp,
+        category: value.category,
+        label: value.label,
+      },
+    );
+  }
 }
