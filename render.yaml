@@ -15,6 +15,7 @@ services:
     plan: free
     region: oregon
     branch: main
+    autoDeploy: true
     buildCommand: pip install --upgrade pip && pip install -r api/requirements.txt
     startCommand: uvicorn api.app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
@@ -36,6 +37,7 @@ services:
     plan: free
     region: oregon
     branch: main
+    autoDeploy: true
     rootDir: web
     buildCommand: npm ci && npm run build
     startCommand: npm run start -- --port $PORT --hostname 0.0.0.0
