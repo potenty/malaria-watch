@@ -8,9 +8,23 @@ import type {
   RegionSummary,
 } from "./types";
 
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+/** Render's blueprint supplies a bare hostname (no scheme), so normalise it. */
+function normaliseBase(value: string | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim().replace(/\/+$/, "");
+  if (!trimmed) return null;
+  if (/^https?:\/\//.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
 
-async function get<T>(path: string, revalidate = 300): Promise<T> {
+// API_URL is read at request time on the server so the deployed backend URL can
+// be set without rebuilding. NEXT_PUBLIC_API_URL remains the browser-side value.
+const BASE =
+  normaliseBase(process.env.API_URL) ??
+  normaliseBase(process.env.NEXT_PUBLIC_API_URL) ??
+  "http://127.0.0.1:8000";
+
+async function get<T>(path: string, revalidate = 60): Promise<T> {
   const res = await fetch(`${BASE}${path}`, { next: { revalidate } });
   if (!res.ok) {
     throw new Error(`API ${path} failed: ${res.status}`);
@@ -65,7 +79,7 @@ export async function getDefaultScenarios() {
         objective: "entropy",
       },
     ]),
-    next: { revalidate: 300 },
+    next: { revalidate: 60 },
   });
   if (!res.ok) throw new Error(`Scenarios failed: ${res.status}`);
   return res.json() as Promise<import("./types").ScenarioComparison>;

@@ -1,0 +1,53 @@
+# Render blueprint for MalariaWatch.
+#
+# Two services from one repo: the FastAPI backend, which holds all scientific
+# computation, and the Next.js frontend, which only renders.
+#
+# The processed artefacts in data/processed are committed deliberately: the API
+# loads them at boot and a deployed service has no pipeline run to generate
+# them. They are ~1.2 MB and carry a manifest recording the input hashes and
+# parameters that produced them.
+
+services:
+  - type: web
+    name: malariawatch-api
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: pip install --upgrade pip && pip install -r api/requirements.txt
+    startCommand: uvicorn api.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: ALLOWED_ORIGINS
+        fromService:
+          type: web
+          name: malariawatch-web
+          property: host
+
+  - type: web
+    name: malariawatch-web
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start -- --port $PORT --hostname 0.0.0.0
+    envVars:
+      - key: NODE_VERSION
+        value: "22.11.0"
+      # Server-side fetches, read at request time.
+      - key: API_URL
+        fromService:
+          type: web
+          name: malariawatch-api
+          property: host
+      # Browser-side fetches, baked into the client bundle at build time.
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: malariawatch-api
+          property: host

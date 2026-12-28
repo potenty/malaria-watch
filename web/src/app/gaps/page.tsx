@@ -1,7 +1,10 @@
 import { GapExplorer } from "@/components/gap-explorer";
 import { getGaps } from "@/lib/api";
 
-export const revalidate = 300;
+// Rendered at request time, not build time. These pages read the API, and a
+// fresh deployment builds the frontend before the API is necessarily live, so
+// prerendering here would make the first deploy fail on an unreachable API.
+export const dynamic = "force-dynamic";
 
 export default async function GapsPage() {
   const gaps = await getGaps("pfhrp2");

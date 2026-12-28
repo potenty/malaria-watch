@@ -12,7 +12,10 @@ import {
 import { getRegion } from "@/lib/api";
 import type { Estimate, Gene, Pf7Calls } from "@/lib/types";
 
-export const revalidate = 300;
+// Rendered at request time, not build time. These pages read the API, and a
+// fresh deployment builds the frontend before the API is necessarily live, so
+// prerendering here would make the first deploy fail on an unreachable API.
+export const dynamic = "force-dynamic";
 
 const GENE_LABEL: Record<Gene, string> = {
   pfhrp2: "pfhrp2",

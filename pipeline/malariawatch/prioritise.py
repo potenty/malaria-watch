@@ -20,7 +20,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 
-import geopandas as gpd
 import pandas as pd
 
 from . import config, estimate, vocab
@@ -268,11 +267,16 @@ class Weights:
 # --- adjacency -------------------------------------------------------------
 
 
-def build_adjacency(admin1: gpd.GeoDataFrame, region_ids: set[str]) -> dict[str, list[str]]:
+def build_adjacency(admin1, region_ids: set[str]) -> dict[str, list[str]]:
     """Regions sharing a border, for the neighbourhood component."""
     subset = admin1[admin1["region_id"].isin(region_ids)][
         ["region_id", "geometry"]
     ].reset_index(drop=True)
+    # Imported here, not at module scope: the API imports this module for its
+    # scoring functions and must not require the geospatial stack, which is an
+    # order of magnitude heavier and only needed to build the graph offline.
+    import geopandas as gpd
+
     joined = gpd.sjoin(
         subset, subset, how="inner", predicate="touches", lsuffix="a", rsuffix="b"
     )

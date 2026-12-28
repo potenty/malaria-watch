@@ -6,7 +6,10 @@ node_modules/
 .next/
 .DS_Store
 .env*
-data/processed/
+# data/processed/ is deliberately TRACKED: the API loads these artefacts at
+# boot and the deployed service has no pipeline run to generate them. They are
+# ~1.2 MB, deterministic, and carry manifest.json recording the input hashes
+# and parameters that produced them.
 web/node_modules/
 web/.next/
 web/out/

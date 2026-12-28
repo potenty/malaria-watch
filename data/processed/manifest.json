@@ -1,0 +1,1428 @@
+{
+  "generated_at": "2026-12-27T21:52:16.847723+00:00",
+  "pipeline_git_sha": "8d7ba8d012390f0e3c757e79e7d20dd833d34815",
+  "sources": {
+    "who_mtm": {
+      "snapshot_date": "2023-11-27",
+      "note": "WHO Malaria Threats Map export redistributed via MRC-IDE/DRpower. The live WHO download endpoint redirects and serves no data."
+    },
+    "pf7": {
+      "release": "Pf7 (2023)"
+    },
+    "admin1": {
+      "source": "Natural Earth 10m admin-1 states/provinces"
+    }
+  },
+  "input_sha256": {
+    "mtm_xlsx": "1212a03eeaa6a1aca386f528ac53816b1f3105da729ecc5b64ff0b4ee578f4f4",
+    "mtm_additional": "ed00536f8a3472f8e48e345bd168dca7a882231f3b3ad9cdc47c97c4c5700d92",
+    "pf7_samples": "826c188c7d8173b32f8243eb33339b00d95630488c0a1fbba9b360afcc32f767",
+    "pf7_calls": "d21b1788fffd825d45d11da473aff22c175f84fa790bf2c441ed2d7ca9a8ab37",
+    "pf7_fws": "bd5c4feab7d58fadaa1acd119132c9449a5ad7d0650c8056a2dcb2505ce97dae",
+    "admin1": "efc59726337323058f9446210adc96673179cd344e053666ee3d28cb58ba2b05"
+  },
+  "parameters": {
+    "prior_alpha": 0.5,
+    "prior_beta": 0.5,
+    "prevalence_threshold": 0.05,
+    "icc": 0.05,
+    "recency_half_life_years": 10.0,
+    "reference_year": 2026,
+    "min_survey_n": 10,
+    "evidence_sufficient_n": 50.0,
+    "evidence_sufficient_ci_width": 0.15,
+    "evidence_insufficient_n": 10.0,
+    "geo_nearest_max_metres": 50000,
+    "geometry_simplify_degrees": 0.02
+  },
+  "row_counts": {
+    "regions": 203,
+    "surveys": 705,
+    "pf7_calls": 285,
+    "pf7_samples_slim": 16203,
+    "estimates": 656,
+    "gap_components": 203
+  },
+  "survey_rows_usable_for_prevalence": 473,
+  "gap_type_counts": {
+    "survey_only": 73,
+    "genomic_only": 71,
+    "no_evidence": 35,
+    "both_streams": 24
+  },
+  "prioritisation": {
+    "components": [
+      {
+        "key": "uncertainty",
+        "label": "Estimate uncertainty",
+        "formula": "95% credible-interval width, divided by 1.0 and clipped to [0, 1]",
+        "default_weight": 0.25,
+        "available": true
+      },
+      {
+        "key": "signal",
+        "label": "Deletion signal",
+        "formula": "P(prevalence > 5%) from the posterior",
+        "default_weight": 0.25,
+        "available": true
+      },
+      {
+        "key": "evidence_deficit",
+        "label": "Decision uncertainty",
+        "formula": "1 \u2212 |P(prevalence > 5%) \u2212 0.5| \u00f7 0.45, clipped to [0, 1]; 1.0 when there is no usable estimate",
+        "default_weight": 0.2,
+        "available": true
+      },
+      {
+        "key": "staleness",
+        "label": "Evidence age",
+        "formula": "1 \u2212 exp(\u2212ln2 \u00d7 age \u00f7 10), the complement of the recency weight applied inside the likelihood (10-year half-life)",
+        "default_weight": 0.15,
+        "available": true
+      },
+      {
+        "key": "neighbourhood",
+        "label": "Neighbouring signal",
+        "formula": "0.8 \u00d7 max P(prevalence > 5%) among regions sharing a border",
+        "default_weight": 0.1,
+        "available": true
+      },
+      {
+        "key": "callability_deficit",
+        "label": "Unresolved genotype calls",
+        "formula": "Share of genomic samples that produced no genotype call",
+        "default_weight": 0.05,
+        "available": true
+      },
+      {
+        "key": "burden",
+        "label": "Child malaria burden",
+        "formula": "Normalised rank of the region's child-burden indicator (MAP PfPR\u2082\u208b\u2081\u2080: parasite rate in children aged 2\u201310)",
+        "default_weight": 0.0,
+        "available": false
+      }
+    ],
+    "decision_cutoff": 0.95,
+    "who_domain_sample_size": 300.0,
+    "who_sites_per_domain": 10,
+    "who_cases_per_site": 30,
+    "staleness_half_life_years": 10.0,
+    "neighbour_decay": 0.8
+  },
+  "dropped": [
+    {
+      "source": "who_mtm",
+      "id": "BI-0001:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "BJ-0001:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "BJ-0001:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "BR-0007:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "BR-0007:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "BR-0008:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "BR-0008:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "BR-0009:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "BR-0009:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "BR-0010:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "BR-0010:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "CD-0023:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "CD-0023:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "CD-0029:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "CD-0029:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "CD-0030:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "CD-0030:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "CD-0031:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "CD-0031:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "CN-0001:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "CN-0001:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "CO-0022:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ER-0009",
+      "reason": "superseded by a finer-resolution or corrected row",
+      "detail": "finer resolution data available from paper and added manually"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ER-0010",
+      "reason": "superseded by a finer-resolution or corrected row",
+      "detail": "finer resolution data available from paper and added manually"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ER-0011",
+      "reason": "superseded by a finer-resolution or corrected row",
+      "detail": "finer resolution data available from paper and added manually"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ET-0001:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ET-0001:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ET-0003",
+      "reason": "superseded by a finer-resolution or corrected row",
+      "detail": "incorrect spatial coordinates. Corrected added manually"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ET-0004",
+      "reason": "superseded by a finer-resolution or corrected row",
+      "detail": "incorrect spatial coordinates. Corrected added manually"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ET-0005",
+      "reason": "superseded by a finer-resolution or corrected row",
+      "detail": "incorrect spatial coordinates. Corrected added manually"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ET-0006",
+      "reason": "superseded by a finer-resolution or corrected row",
+      "detail": "incorrect spatial coordinates. Corrected added manually"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ET-0007",
+      "reason": "superseded by a finer-resolution or corrected row",
+      "detail": "finer resolution data available from paper and added manually"
+    },
+    {
+      "source": "who_mtm",
+      "id": "HN-0002:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION='0.25'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "HN-0003:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION='0.25'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "HN-0004:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION='0.25'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "MG-0001:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "MG-0001:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ML-0001:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ML-0001:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ML-0002:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ML-0002:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0008:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0008:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0009:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0009:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0010:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0010:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0011:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0011:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0012:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0012:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0016:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0019:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0020:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "PE-0021:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "RW-0001:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "RW-0001:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "RW-0002:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "RW-0002:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "RW-0003:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "RW-0003:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "SD-0001:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "SD-0001:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "SD-0002:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "SD-0002:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "SN-0002:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "SN-0002:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "SN-0003:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "SN-0003:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "SN-0004:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "SN-0004:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "SR-0001:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "SR-0002:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "TZ-0006:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "TZ-0006:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "TZ-0009:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "TZ-0009:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "UG-0003:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "UG-0003:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ZM-0002:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED=nan HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ZM-0002:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED=nan HRP2_HRP3_PROPORTION_DELETION=nan"
+    },
+    {
+      "source": "who_mtm",
+      "id": "11:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "11:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "11:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "21:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "21:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "21:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "31:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "31:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "31:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "41:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "41:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "41:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "42:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "42:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "42:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "43:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "43:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "43:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "44:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "44:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "44:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "45:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "45:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "45:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "46:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "46:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "46:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "61:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "61:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "61:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "71:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "71:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "71:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "91:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "91:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "91:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "101:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "101:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "101:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "111:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "111:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "111:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "121:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "121:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "121:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "122:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "122:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "122:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "123:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "123:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "123:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "131:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "131:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "131:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "132:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "132:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "132:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "133:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "133:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "133:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "134:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "134:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "134:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "135:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "135:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "135:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "136:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "136:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "136:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "137:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "137:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "137:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "141:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "141:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "141:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "151:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "151:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "151:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "161:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "161:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "161:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "171:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "171:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "171:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "181:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "181:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "181:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "182:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "182:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "182:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "183:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "183:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "183:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "191:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "191:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "191:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "201:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "201:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "201:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "211:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "211:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "211:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "221:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "221:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "221:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "231:pfhrp2",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_TESTED='undefined' HRP2_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "231:pfhrp3",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP3_TESTED='undefined' HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "231:dual",
+      "reason": "no usable denominator or proportion",
+      "detail": "HRP2_HRP3_TESTED='undefined' HRP2_HRP3_PROPORTION_DELETION='undefined'"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0000:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0001:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0002:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0003:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0004:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0005:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0006:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0007:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0008:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0009:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0010:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0011:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0012:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0013:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0014:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0015:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0016:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0017:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0018:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0019:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0020:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0021:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0022:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0023:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "who_mtm",
+      "id": "ADD-0024:pfhrp2",
+      "reason": "site coordinates fell outside every admin-1 polygon",
+      "detail": "lat=None lon=None"
+    },
+    {
+      "source": "pf7",
+      "id": "qc:High_num_singletons",
+      "reason": "Pf7 QC exclusion: High_num_singletons",
+      "detail": "6 samples"
+    },
+    {
+      "source": "pf7",
+      "id": "qc:Low_coverage",
+      "reason": "Pf7 QC exclusion: Low_coverage",
+      "detail": "2893 samples"
+    },
+    {
+      "source": "pf7",
+      "id": "qc:Lower_covered_duplicate",
+      "reason": "Pf7 QC exclusion: Lower_covered_duplicate",
+      "detail": "1298 samples"
+    },
+    {
+      "source": "pf7",
+      "id": "qc:Mixed_species",
+      "reason": "Pf7 QC exclusion: Mixed_species",
+      "detail": "304 samples"
+    },
+    {
+      "source": "pf7",
+      "id": "qc:Unverified_identity",
+      "reason": "Pf7 QC exclusion: Unverified_identity",
+      "detail": "160 samples"
+    }
+  ]
+}

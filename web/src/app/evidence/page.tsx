@@ -7,7 +7,10 @@ import type {
   ValidationResponse,
 } from "@/lib/types";
 
-export const revalidate = 300;
+// Rendered at request time, not build time. These pages read the API, and a
+// fresh deployment builds the frontend before the API is necessarily live, so
+// prerendering here would make the first deploy fail on an unreachable API.
+export const dynamic = "force-dynamic";
 
 const METRIC_LABELS: Record<string, string> = {
   decision_error_rate: "Decision-error rate",

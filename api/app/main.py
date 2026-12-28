@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
+import os
+
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import gaps as gaps_module
@@ -45,9 +47,35 @@ app = FastAPI(
     ),
 )
 
+# Origins allowed in production come from ALLOWED_ORIGINS (comma-separated),
+# so the deployed frontend's URL does not have to be hardcoded here. Render's
+# blueprint supplies a bare hostname, which is not a valid CORS origin, so a
+# missing scheme is filled in.
+def _normalise_origin(value: str) -> str:
+    value = value.strip().rstrip("/")
+    if not value:
+        return ""
+    if value.startswith(("http://", "https://")):
+        return value
+    return f"https://{value}"
+
+
+_env_origins = [
+    origin
+    for origin in (
+        _normalise_origin(part)
+        for part in os.environ.get("ALLOWED_ORIGINS", "").split(",")
+    )
+    if origin
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        *_env_origins,
+    ],
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
