@@ -205,3 +205,34 @@ export function IntervalBar({
     </div>
   );
 }
+
+/**
+ * Page header, shared by every inner page.
+ *
+ * The eyebrow-plus-display-title structure matches the landing page's section
+ * heads, which is what makes the pages behind the hero read as the same
+ * product rather than a separate dashboard bolted on.
+ */
+export function PageHeader({
+  eyebrow,
+  title,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <header className="mb-6">
+      <span className="label text-accent">{eyebrow}</span>
+      <h1 className="section-heading mt-1 text-[23px] text-ink sm:text-[27px]">
+        {title}
+      </h1>
+      {children && (
+        <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-ink-dim">
+          {children}
+        </p>
+      )}
+    </header>
+  );
+}

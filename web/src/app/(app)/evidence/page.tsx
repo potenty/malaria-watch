@@ -1,4 +1,4 @@
-import { Panel, num } from "@/components/primitives";
+import { PageHeader, Panel, num } from "@/components/primitives";
 import { Reveal } from "@/components/linked-hover";
 import { DataUnavailable } from "@/components/data-unavailable";
 import { getValidation } from "@/lib/api";
@@ -129,11 +129,7 @@ async function EvidencePageContent() {
   if (!data.available) {
     return (
       <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-5 sm:py-6 lg:px-8">
-        <header className="mb-5">
-          <h1 className="text-[20px] font-semibold tracking-tight text-ink">
-            Evidence Center
-          </h1>
-        </header>
+        <PageHeader eyebrow="Validation" title="Evidence Center" />
         <Unavailable data={data} />
       </div>
     );
@@ -163,17 +159,12 @@ async function EvidencePageContent() {
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-5 sm:py-6 lg:px-8">
-      <header className="mb-5">
-        <h1 className="text-[20px] font-semibold tracking-tight text-ink">
-          Evidence Center
-        </h1>
-        <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-ink-dim">
+      <PageHeader eyebrow="Validation" title="Evidence Center">
           Whether the adaptive sampling strategy actually works, tested against
           held-out real survey results under a plan fixed before the experiment
           ran. Every figure on this page is read from a recorded artefact; nothing
           here is computed when you load it.
-        </p>
-      </header>
+      </PageHeader>
 
       {/* Headline verdict */}
       <Reveal>

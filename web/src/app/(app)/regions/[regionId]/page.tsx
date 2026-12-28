@@ -245,7 +245,7 @@ export default async function RegionPage({
       </nav>
 
       <header className="mb-5">
-        <h1 className="text-[20px] font-semibold tracking-tight text-ink">
+        <h1 className="section-heading text-[25px] text-ink sm:text-[29px]">
           {region.admin1}
         </h1>
         <p className="mt-0.5 text-[13px] text-ink-dim">

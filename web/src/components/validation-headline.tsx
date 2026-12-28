@@ -71,7 +71,7 @@ export function ValidationHeadline({ data }: { data: ValidationResponse }) {
         </div>
 
         {/* The headline claim. */}
-        <h2 className="mt-2 max-w-4xl text-[17px] leading-snug font-semibold tracking-tight text-ink">
+        <h2 className="section-heading mt-2 max-w-4xl text-[18px] text-ink sm:text-[20px]">
           Sampling where malaria is worst performs{" "}
           <span className="text-signal-mid">worse than sampling at random</span>.
         </h2>

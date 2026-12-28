@@ -18,14 +18,17 @@ export function Nav() {
 
   return (
     <nav className="shrink-0 border-b border-hairline bg-panel lg:w-56 lg:border-r lg:border-b-0">
-      <Link href="/" className="flex items-center gap-2.5 px-5 py-4">
+      <Link
+        href="/"
+        className="transition-quick flex items-center gap-2.5 px-5 py-4 hover:bg-panel-raised/40"
+      >
         <span
           aria-hidden
-          className="h-2 w-2 rounded-full bg-accent"
+          className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
           style={{ boxShadow: "0 0 10px var(--accent)" }}
         />
         <div>
-          <div className="text-[13px] font-semibold tracking-tight text-ink">
+          <div className="text-[12px] font-medium tracking-tight text-ink">
             MalariaWatch
           </div>
           <div className="label" style={{ fontSize: 10 }}>
@@ -46,11 +49,11 @@ export function Nav() {
                 aria-current={active ? "page" : undefined}
                 className={`transition-quick block rounded px-2.5 py-2 whitespace-nowrap ${
                   active
-                    ? "bg-panel-raised text-ink"
-                    : "text-ink-dim hover:bg-panel-raised/60 hover:text-ink"
+                    ? "border-l-2 border-accent bg-accent/10 text-ink"
+                    : "border-l-2 border-transparent text-ink-dim hover:bg-panel-raised/60 hover:text-ink"
                 }`}
               >
-                <span className="text-[13px]">{link.label}</span>
+                <span className="text-[12.5px]">{link.label}</span>
                 <span className="label mt-0.5 hidden lg:block" style={{ fontSize: 10 }}>
                   {link.hint}
                 </span>

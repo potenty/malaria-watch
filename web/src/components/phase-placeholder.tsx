@@ -20,7 +20,7 @@ export function PhasePlaceholder({
     <div className="mx-auto max-w-[1400px] px-5 py-6 lg:px-8">
       <header className="mb-5">
         <div className="flex items-center gap-2">
-          <h1 className="text-[20px] font-semibold tracking-tight text-ink">
+          <h1 className="section-heading text-[23px] text-ink">
             {title}
           </h1>
           <span

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { IntelligenceConsole } from "@/components/intelligence-console";
-import { Counter, EvidenceBadge, Panel, num, pct } from "@/components/primitives";
+import { Counter, EvidenceBadge, PageHeader, Panel, num, pct } from "@/components/primitives";
 import { IntervalBar } from "@/components/visuals";
 import { Reveal } from "@/components/linked-hover";
 import { DataUnavailable } from "@/components/data-unavailable";
@@ -53,18 +53,13 @@ async function DashboardContent() {
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-5 sm:py-6 lg:px-8">
-      <header className="mb-6">
-        <h1 className="text-[20px] font-semibold tracking-tight text-ink">
-          Global surveillance intelligence
-        </h1>
-        <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-ink-dim">
+      <PageHeader eyebrow="Global intelligence" title="Global surveillance intelligence">
           Where <span className="italic">Plasmodium falciparum</span> pfhrp2 and
           pfhrp3 deletions have been found, where genomic surveillance has looked,
           and where the evidence is too thin to say. Prevalence comes from WHO
           Malaria Threats Map surveys; MalariaGEN Pf7 supplies coverage and
           callability, never prevalence.
-        </p>
-      </header>
+        </PageHeader>
 
       <ValidationHeadline data={validation} />
 

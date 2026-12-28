@@ -22,7 +22,7 @@ export function DataUnavailable({
     <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-5 sm:py-6 lg:px-8">
       <div className="rounded-sm border border-signal-low/40 bg-signal-low/5 px-4 py-4 elev-1">
         <span className="label text-signal-low">Data unavailable</span>
-        <h1 className="mt-1.5 text-[17px] font-semibold tracking-tight text-ink">
+        <h1 className="section-heading mt-1.5 text-[19px] text-ink">
           {page} could not be loaded
         </h1>
         <p className="mt-2 max-w-3xl text-[12.5px] leading-relaxed text-ink-dim">

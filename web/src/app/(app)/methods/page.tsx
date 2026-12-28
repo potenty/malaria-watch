@@ -1,4 +1,4 @@
-import { Panel, num, pct } from "@/components/primitives";
+import { PageHeader, Panel, num, pct } from "@/components/primitives";
 import { getMeta } from "@/lib/api";
 import { DataUnavailable } from "@/components/data-unavailable";
 
@@ -12,17 +12,12 @@ async function MethodsPageContent() {
 
   return (
     <div className="mx-auto max-w-[1100px] px-4 py-5 sm:px-5 sm:py-6 lg:px-8">
-      <header className="mb-5">
-        <h1 className="text-[20px] font-semibold tracking-tight text-ink">
-          Methods and provenance
-        </h1>
-        <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-ink-dim">
+      <PageHeader eyebrow="Data and provenance" title="Methods and provenance">
           What the figures in this application mean, where they came from, and
           what they cannot support. MalariaWatch is decision support for
           surveillance prioritisation; it does not diagnose malaria or detect
           deletions in individual patients.
-        </p>
-      </header>
+        </PageHeader>
 
       <div className="space-y-5">
         <Panel title="Data sources">

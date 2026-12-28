@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { EvidenceBadge, Panel, num, pct } from "@/components/primitives";
+import { EvidenceBadge, PageHeader, Panel, num, pct } from "@/components/primitives";
 import { getRegions } from "@/lib/api";
 import { DataUnavailable } from "@/components/data-unavailable";
 
@@ -29,17 +29,12 @@ async function RegionsPageContent() {
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-5 sm:py-6 lg:px-8">
-      <header className="mb-5">
-        <h1 className="text-[20px] font-semibold tracking-tight text-ink">
-          Regional intelligence
-        </h1>
-        <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-ink-dim">
+      <PageHeader eyebrow="Regional evidence" title="Regional intelligence">
           Every admin-1 region carrying either evidence stream. Observed
           frequencies and estimated prevalence are shown side by side; regions
           without usable evidence are listed rather than hidden, because their
           prevalence is unknown, not low.
-        </p>
-      </header>
+        </PageHeader>
 
       <Panel
         title={`${num(regions.length)} regions`}
