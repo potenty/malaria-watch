@@ -1,9 +1,17 @@
 import type { Metadata } from "next";
-import { Inter, IBM_Plex_Mono } from "next/font/google";
+import { Inter, IBM_Plex_Mono, Unbounded } from "next/font/google";
 import "./globals.css";
-import { Nav } from "@/components/nav";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+
+// Display face, hero only. Two weights: the headline and nothing else needs it,
+// so the payload stays small.
+const unbounded = Unbounded({
+  subsets: ["latin"],
+  weight: ["500", "700"],
+  variable: "--font-display",
+  display: "swap",
+});
 const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],
@@ -21,11 +29,10 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${inter.variable} ${plexMono.variable} antialiased`}>
-        <div className="flex min-h-screen flex-col lg:flex-row">
-          <Nav />
-          <main className="min-w-0 flex-1">{children}</main>
-        </div>
+      <body
+        className={`${inter.variable} ${plexMono.variable} ${unbounded.variable} antialiased`}
+      >
+        {children}
       </body>
     </html>
   );

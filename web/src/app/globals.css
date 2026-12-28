@@ -363,3 +363,24 @@ body {
     transition: none;
   }
 }
+
+/* Hero display headline.
+   clamp() rather than breakpoints: the headline should fill the viewport at
+   any width, and vw units alone overflow on a narrow phone. */
+.hero-display {
+  font-family: var(--font-display), var(--font-inter), system-ui, sans-serif;
+  font-weight: 500;
+  font-size: clamp(2.5rem, 9.2vw, 9.5rem);
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+  text-transform: lowercase;
+  text-wrap: balance;
+  text-shadow: 0 2px 40px rgba(7, 11, 20, 0.6);
+}
+
+@media (max-width: 420px) {
+  .hero-display {
+    font-size: clamp(2.1rem, 11vw, 3rem);
+    line-height: 0.98;
+  }
+}

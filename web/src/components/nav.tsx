@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/", label: "Dashboard", hint: "Global intelligence" },
+  { href: "/dashboard", label: "Dashboard", hint: "Global intelligence" },
   { href: "/regions", label: "Regions", hint: "Regional investigation" },
   { href: "/gaps", label: "Gaps", hint: "Surveillance priorities" },
   { href: "/sampling", label: "Sampling", hint: "Adaptive allocation" },
@@ -18,7 +18,7 @@ export function Nav() {
 
   return (
     <nav className="shrink-0 border-b border-hairline bg-panel lg:w-56 lg:border-r lg:border-b-0">
-      <div className="flex items-center gap-2.5 px-5 py-4">
+      <Link href="/" className="flex items-center gap-2.5 px-5 py-4">
         <span
           aria-hidden
           className="h-2 w-2 rounded-full bg-accent"
@@ -32,14 +32,13 @@ export function Nav() {
             pfhrp2 / pfhrp3 surveillance
           </div>
         </div>
-      </div>
+      </Link>
 
       <ul className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:overflow-visible lg:pb-4">
         {LINKS.map((link) => {
-          const active =
-            link.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(link.href);
+          // No link points at "/" any more: that is the hero, reached via the
+          // brand mark above.
+          const active = pathname.startsWith(link.href);
           return (
             <li key={link.href}>
               <Link
