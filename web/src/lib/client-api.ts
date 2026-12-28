@@ -1,7 +1,12 @@
 "use client";
 
 import { resolveBase } from "./api-base";
-import type { Gene, MapLayerName, MapLayerResponse } from "./types";
+import type {
+  Gene,
+  MapLayerName,
+  MapLayerResponse,
+  RegionSummary,
+} from "./types";
 
 // Browser-side: only NEXT_PUBLIC_* is available, inlined at build time.
 const BASE = resolveBase([
@@ -61,4 +66,13 @@ export async function compareScenarios(
   });
   if (!res.ok) throw new Error(`Scenario comparison failed: ${res.status}`);
   return res.json();
+}
+
+/** Region list for the hero's typeahead, fetched after mount. */
+export async function getRegionsClient(
+  gene: Gene = "pfhrp2",
+): Promise<RegionSummary[]> {
+  const response = await fetch(`${BASE}/api/regions?gene=${gene}`);
+  if (!response.ok) throw new Error(`API /api/regions failed: ${response.status}`);
+  return response.json();
 }
