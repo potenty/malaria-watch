@@ -2,7 +2,12 @@ import Link from "next/link";
 import { HeroField } from "@/components/hero-field";
 import { RegionSearch } from "@/components/region-search";
 import { ValidationHeadline } from "@/components/validation-headline";
-import { Counter, num } from "@/components/primitives";
+import {
+  CountUp,
+  RegionDotGrid,
+  StreamOverlap,
+} from "@/components/figures";
+import { KindTag, num } from "@/components/primitives";
 import { getGaps, getMeta, getValidation } from "@/lib/api";
 
 /**
@@ -26,39 +31,6 @@ const NAV = [
   { href: "/sampling", label: "Sampling" },
   { href: "/regions", label: "Regions" },
 ];
-
-/* Compositional encoding, matching the map: fill means a prevalence survey
-   reaches the region, the dot overlay means genomic sampling does. */
-const GAP_TYPES = [
-  {
-    key: "both_streams",
-    label: "Both streams",
-    reading: "A prevalence survey and genomic sampling both reach it",
-    fill: "#14b8a6",
-    dotted: true,
-  },
-  {
-    key: "survey_only",
-    label: "Surveyed, no genomics",
-    reading: "A prevalence survey reaches it; no genomic sampling",
-    fill: "#14b8a6",
-    dotted: false,
-  },
-  {
-    key: "genomic_only",
-    label: "Sequenced, never surveyed",
-    reading: "Genomic sampling reaches it; no usable prevalence survey",
-    fill: "#334155",
-    dotted: true,
-  },
-  {
-    key: "no_evidence",
-    label: "Neither stream",
-    reading: "Neither reaches it — not low risk, simply unmeasured",
-    fill: "#334155",
-    dotted: false,
-  },
-] as const;
 
 const CLOSING = [
   {
@@ -219,36 +191,55 @@ export default async function Landing() {
             title="What the data actually covers"
           />
           {meta ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <Counter
-                label="Genomic samples"
-                value={num(meta.total_genomic_samples)}
-                unit="Pf7 analysis set"
-                kind="observed"
-                note={`${num(meta.regions_with_genomic_samples)} admin-1 regions sampled`}
-              />
-              <Counter
-                label="Survey tests · pfhrp2"
-                value={num(meta.total_survey_tests)}
-                unit={`${num(meta.total_survey_deletions)} deletions`}
-                kind="observed"
-                note={`${num(meta.usable_surveys)} usable surveys, ${num(meta.excluded_surveys)} excluded for bias or size`}
-              />
-              <Counter
-                label="Regions with detections"
-                value={num(meta.regions_with_detections.pfhrp2)}
-                unit="pfhrp2"
-                kind="observed"
-                tone="signal"
-                note={`pfhrp3 ${num(meta.regions_with_detections.pfhrp3)} · dual ${num(meta.regions_with_detections.dual)} — counted separately`}
-              />
-              <Counter
-                label="Insufficient evidence"
-                value={num(meta.regions_insufficient_evidence)}
-                unit={`of ${num(meta.regions_total)} regions`}
-                tone="unresolved"
-                note="Not a finding of low risk — prevalence here is unknown"
-              />
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+              {/* The proportion, drawn rather than asserted: one dot per
+                  admin-1 region, dimmed where prevalence cannot be estimated. */}
+              <div className="panel px-5 py-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <span className="label">Evidence coverage</span>
+                  <span className="text-[11px] text-ink-muted">
+                    One dot per admin-1 region · pfhrp2
+                  </span>
+                </div>
+                <div className="mt-3.5">
+                  <RegionDotGrid
+                    total={meta.regions_total}
+                    dimmed={meta.regions_insufficient_evidence}
+                    litLabel="have enough evidence to estimate prevalence"
+                    dimmedLabel="insufficient evidence"
+                  />
+                </div>
+                <p className="mt-3 border-t border-hairline pt-2.5 text-[11px] leading-snug text-ink-muted">
+                  <span className="text-signal-low">
+                    Not a finding of low risk.
+                  </span>{" "}
+                  A dimmed dot means prevalence there is unknown, not that it is
+                  low. Those regions score{" "}
+                  <span className="text-ink">high</span> on surveillance
+                  priority for exactly that reason.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
+                <Tally
+                  label="Genomic samples"
+                  value={meta.total_genomic_samples}
+                  unit="Pf7 analysis set"
+                  note={`${num(meta.regions_with_genomic_samples)} admin-1 regions sampled. Coverage and callability only — Pf7 is never used for prevalence.`}
+                />
+                <Tally
+                  label="Survey tests · pfhrp2"
+                  value={meta.total_survey_tests}
+                  unit={`${num(meta.total_survey_deletions)} deletions`}
+                  note={`${num(meta.usable_surveys)} usable surveys, ${num(meta.excluded_surveys)} excluded for bias or size — the exclusions are shown, not hidden.`}
+                />
+                <Tally
+                  label="Regions with detections"
+                  value={meta.regions_with_detections.pfhrp2}
+                  unit="pfhrp2"
+                  note={`pfhrp3 ${num(meta.regions_with_detections.pfhrp3)} · dual ${num(meta.regions_with_detections.dual)} — counted separately, never summed.`}
+                />
+              </div>
             </div>
           ) : (
             <Fallback
@@ -265,44 +256,31 @@ export default async function Landing() {
           />
           {gaps ? (
             <>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {GAP_TYPES.map((type) => (
-                  <div
-                    key={type.key}
-                    className="panel panel-interactive rounded-sm px-4 py-3.5"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        aria-hidden
-                        className="h-3 w-3 shrink-0 rounded-[2px]"
-                        style={{
-                          background: type.fill,
-                          backgroundImage: type.dotted
-                            ? "radial-gradient(rgba(255,255,255,0.85) 0.9px, transparent 1px)"
-                            : undefined,
-                          backgroundSize: type.dotted ? "4px 4px" : undefined,
-                        }}
-                      />
-                      <span className="numeric text-[20px] text-ink">
-                        {num(gapCounts.get(type.key) ?? 0)}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 text-[12.5px] font-medium text-ink">
-                      {type.label}
-                    </div>
-                    <p className="mt-1 text-[11px] leading-snug text-ink-muted">
-                      {type.reading}
-                    </p>
-                  </div>
-                ))}
+              <div className="panel px-4 py-6 sm:px-8 sm:py-8">
+                <StreamOverlap
+                  surveyed={
+                    (gapCounts.get("survey_only") ?? 0) +
+                    (gapCounts.get("both_streams") ?? 0)
+                  }
+                  sequenced={
+                    (gapCounts.get("genomic_only") ?? 0) +
+                    (gapCounts.get("both_streams") ?? 0)
+                  }
+                  both={gapCounts.get("both_streams") ?? 0}
+                  neither={gapCounts.get("no_evidence") ?? 0}
+                />
               </div>
-              <p className="mt-2.5 text-[11.5px] text-ink-dim">
-                Fill marks a prevalence survey; the dot overlay marks genomic
-                sampling. Only{" "}
+              <p className="mt-2.5 text-[11.5px] leading-relaxed text-ink-dim">
+                Circle area is proportional to the number of regions and the
+                centre distance is solved so the drawn overlap equals the real
+                intersection — the lens is measured, not drawn to taste. Teal
+                fill marks a prevalence survey; the dot overlay marks genomic
+                sampling, the same encoding the map uses. Scattered marks are the{" "}
                 <span className="numeric text-ink">
-                  {num(gapCounts.get("both_streams") ?? 0)}
+                  {num(gapCounts.get("no_evidence") ?? 0)}
                 </span>{" "}
-                regions carry both.{" "}
+                regions neither stream reaches — unmeasured, which is not the
+                same as low risk.{" "}
                 <Link
                   href="/gaps"
                   className="transition-quick text-accent hover:text-accent-bright"
@@ -363,6 +341,40 @@ function SectionHead({ eyebrow, title }: { eyebrow: string; title: string }) {
       <h2 className="section-heading mt-1 text-[19px] text-ink sm:text-[22px]">
         {title}
       </h2>
+    </div>
+  );
+}
+
+/**
+ * An observed count that climbs from zero as it scrolls into view, with its
+ * unit and caveat beneath. The final value is in the server markup, so the
+ * figure is legible without scripting and under reduced motion.
+ */
+function Tally({
+  label,
+  value,
+  unit,
+  note,
+}: {
+  label: string;
+  value: number;
+  unit: string;
+  note: string;
+}) {
+  return (
+    <div className="panel px-5 py-4">
+      <div className="flex items-start justify-between gap-3">
+        <span className="label">{label}</span>
+        <KindTag kind="observed" />
+      </div>
+      <div className="mt-2 flex items-baseline gap-1.5">
+        <CountUp
+          value={value}
+          className="numeric text-[28px] leading-none text-ink"
+        />
+        <span className="text-[11px] text-ink-muted">{unit}</span>
+      </div>
+      <p className="mt-2 text-[11px] leading-snug text-ink-muted">{note}</p>
     </div>
   );
 }

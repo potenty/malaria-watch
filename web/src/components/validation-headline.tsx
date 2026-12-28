@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { num } from "@/components/primitives";
+import { StrategyBars } from "@/components/figures";
 import type { ValidationResponse } from "@/lib/types";
 
 /**
@@ -106,6 +107,46 @@ export function ValidationHeadline({ data }: { data: ValidationResponse }) {
           spends the budget confirming what is settled instead of resolving what
           is not.
         </p>
+
+        {/* The two rates are a comparison, so they are drawn as lengths.
+            Longer is worse. */}
+        {prevProp && random && (
+          <div className="mt-4 max-w-2xl">
+            <StrategyBars
+              axisMax={
+                Math.max(
+                  prevProp.decision_error_rate,
+                  random.decision_error_rate,
+                ) * 1.12
+              }
+              bars={[
+                {
+                  label: "Prevalence-proportional — sample where malaria is worst",
+                  value: prevProp.decision_error_rate,
+                  tone: "worse",
+                  note: "The intuitive rule, and the longer bar.",
+                },
+                {
+                  label: "Random allocation",
+                  value: random.decision_error_rate,
+                  tone: "better",
+                  note: "No targeting at all, and it still does better.",
+                },
+              ]}
+              difference={
+                prevPropVsRandom
+                  ? {
+                      mean: prevPropVsRandom.mean_difference,
+                      lower: prevPropVsRandom.ci_lower,
+                      upper: prevPropVsRandom.ci_upper,
+                      label: "Paired difference, 95% bootstrap interval",
+                    }
+                  : undefined
+              }
+              caption={`Decision-error rate at a budget of ${num(primaryBudget)} tests — the share of 5% threshold calls made wrongly against held-out data. Lower is better.`}
+            />
+          </div>
+        )}
 
         {/* Supporting claims. */}
         <div className="mt-3.5 grid grid-cols-1 gap-2.5 border-t border-hairline pt-3 sm:grid-cols-3">
