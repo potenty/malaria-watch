@@ -3,6 +3,7 @@ import { IntelligenceConsole } from "@/components/intelligence-console";
 import { Counter, EvidenceBadge, Panel, num, pct } from "@/components/primitives";
 import { IntervalBar } from "@/components/visuals";
 import { Reveal } from "@/components/linked-hover";
+import { DataUnavailable } from "@/components/data-unavailable";
 import { ValidationHeadline } from "@/components/validation-headline";
 import {
   getAlerts,
@@ -25,7 +26,7 @@ const SEVERITY_STYLE = {
   quality: "border-hairline-strong text-ink-dim",
 } as const;
 
-export default async function Dashboard() {
+async function DashboardContent() {
   const [meta, geometry, layer, alerts, regions, gaps, validation] =
     await Promise.all([
       getMeta(),
@@ -320,4 +321,23 @@ export default async function Dashboard() {
       </footer>
     </div>
   );
+}
+
+
+/**
+ * Fail soft: an unreachable API renders a visible "data unavailable" state
+ * rather than a 500. On a free-tier deployment the backend spins down when
+ * idle, so a cold visit must not show a server error page.
+ */
+export default async function Dashboard() {
+  try {
+    return await DashboardContent();
+  } catch (error) {
+    return (
+      <DataUnavailable
+        page="Global surveillance intelligence"
+        detail={error instanceof Error ? error.message : String(error)}
+      />
+    );
+  }
 }

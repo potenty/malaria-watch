@@ -21,11 +21,14 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.7"
+      # Literal, not fromService. Render's `property: host` resolves to the
+      # bare service name ("malariawatch-web"), which is an internal-network
+      # hostname, not a public origin -- it produced an unresolvable
+      # https://malariawatch-api and a getaddrinfo ENOTFOUND on every SSR
+      # fetch. These values are also authoritative: a Blueprint sync
+      # overwrites anything edited in the dashboard, so the fix belongs here.
       - key: ALLOWED_ORIGINS
-        fromService:
-          type: web
-          name: malariawatch-web
-          property: host
+        value: https://malariawatch-web.onrender.com
 
   - type: web
     name: malariawatch-web
@@ -39,15 +42,17 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22.11.0"
-      # Server-side fetches, read at request time.
+      # Both are full absolute URLs with a scheme. See the note above: these
+      # must not use `fromService`.
+      #
+      # If Render had to rename either service to avoid a collision (a "-1"
+      # suffix, say), update both URLs here -- the app now refuses a hostname
+      # that is not publicly resolvable rather than silently guessing one.
+      #
+      # API_URL is read on the server at request time.
       - key: API_URL
-        fromService:
-          type: web
-          name: malariawatch-api
-          property: host
-      # Browser-side fetches, baked into the client bundle at build time.
+        value: https://malariawatch-api.onrender.com
+      # NEXT_PUBLIC_API_URL is inlined into the browser bundle at BUILD time,
+      # so changing it requires a rebuild, not just a restart.
       - key: NEXT_PUBLIC_API_URL
-        fromService:
-          type: web
-          name: malariawatch-api
-          property: host
+        value: https://malariawatch-api.onrender.com

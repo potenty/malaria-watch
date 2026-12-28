@@ -1,5 +1,6 @@
 import { Panel, num } from "@/components/primitives";
 import { Reveal } from "@/components/linked-hover";
+import { DataUnavailable } from "@/components/data-unavailable";
 import { getValidation } from "@/lib/api";
 import type {
   ValidationComparison,
@@ -122,7 +123,7 @@ function ComparisonBar({ comparison }: { comparison: ValidationComparison }) {
   );
 }
 
-export default async function EvidencePage() {
+async function EvidencePageContent() {
   const data = await getValidation();
 
   if (!data.available) {
@@ -601,4 +602,23 @@ function Fact({ label, value }: { label: string; value: string }) {
       <div className="numeric mt-0.5 text-[13px] text-ink">{value || "—"}</div>
     </div>
   );
+}
+
+
+/**
+ * Fail soft: an unreachable API renders a visible "data unavailable" state
+ * rather than a 500. On a free-tier deployment the backend spins down when
+ * idle, so a cold visit must not show a server error page.
+ */
+export default async function EvidencePage() {
+  try {
+    return await EvidencePageContent();
+  } catch (error) {
+    return (
+      <DataUnavailable
+        page="The Evidence Center"
+        detail={error instanceof Error ? error.message : String(error)}
+      />
+    );
+  }
 }

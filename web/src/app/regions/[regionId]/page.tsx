@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DataUnavailable } from "@/components/data-unavailable";
 import {
   EvidenceBadge,
   IntervalBar,
@@ -204,8 +205,20 @@ export default async function RegionPage({
   let region;
   try {
     region = await getRegion(regionId);
-  } catch {
-    notFound();
+  } catch (error) {
+    // A missing region and an unreachable API are different failures. Treating
+    // both as 404 would tell a reader that a region does not exist when the
+    // backend is merely asleep.
+    const message = error instanceof Error ? error.message : String(error);
+    if (/failed: 404/.test(message)) {
+      notFound();
+    }
+    return (
+      <DataUnavailable
+        page={`Region ${regionId}`}
+        detail={message}
+      />
+    );
   }
 
   const byGene = (gene: Gene) => ({

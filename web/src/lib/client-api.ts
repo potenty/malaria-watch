@@ -1,18 +1,12 @@
 "use client";
 
+import { resolveBase } from "./api-base";
 import type { Gene, MapLayerName, MapLayerResponse } from "./types";
 
-/** Mirrors the server helper: the blueprint supplies a bare hostname. */
-function normaliseBase(value: string | undefined): string | null {
-  if (!value) return null;
-  const trimmed = value.trim().replace(/\/+$/, "");
-  if (!trimmed) return null;
-  if (/^https?:\/\//.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
-}
-
-const BASE =
-  normaliseBase(process.env.NEXT_PUBLIC_API_URL) ?? "http://127.0.0.1:8000";
+// Browser-side: only NEXT_PUBLIC_* is available, inlined at build time.
+const BASE = resolveBase([
+  { value: process.env.NEXT_PUBLIC_API_URL, source: "NEXT_PUBLIC_API_URL" },
+]).url;
 
 export async function getLayer(
   layer: MapLayerName,

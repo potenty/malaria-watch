@@ -1,3 +1,4 @@
+import { resolveBase } from "./api-base";
 import type {
   Alert,
   Gene,
@@ -8,21 +9,14 @@ import type {
   RegionSummary,
 } from "./types";
 
-/** Render's blueprint supplies a bare hostname (no scheme), so normalise it. */
-function normaliseBase(value: string | undefined): string | null {
-  if (!value) return null;
-  const trimmed = value.trim().replace(/\/+$/, "");
-  if (!trimmed) return null;
-  if (/^https?:\/\//.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
-}
+// Resolved once per process. API_URL is read on the server at request time;
+// NEXT_PUBLIC_API_URL is inlined at build time and is the browser's value.
+export const API_BASE = resolveBase([
+  { value: process.env.API_URL, source: "API_URL" },
+  { value: process.env.NEXT_PUBLIC_API_URL, source: "NEXT_PUBLIC_API_URL" },
+]);
 
-// API_URL is read at request time on the server so the deployed backend URL can
-// be set without rebuilding. NEXT_PUBLIC_API_URL remains the browser-side value.
-const BASE =
-  normaliseBase(process.env.API_URL) ??
-  normaliseBase(process.env.NEXT_PUBLIC_API_URL) ??
-  "http://127.0.0.1:8000";
+const BASE = API_BASE.url;
 
 async function get<T>(path: string, revalidate = 60): Promise<T> {
   const res = await fetch(`${BASE}${path}`, { next: { revalidate } });
@@ -48,8 +42,6 @@ export const getGeometry = () =>
 
 export const getAlerts = (limit = 12) =>
   get<Alert[]>(`/api/alerts?limit=${limit}`);
-
-export { BASE as API_BASE };
 
 export const getGaps = (gene: Gene = "pfhrp2") =>
   get<import("./types").GapsResponse>(`/api/gaps?gene=${gene}`);
