@@ -356,6 +356,7 @@ export function StreamOverlap({
   });
 
   return (
+    <>
     <div
       ref={ref}
       className="relative mx-auto w-full max-w-[860px]"
@@ -462,6 +463,45 @@ export function StreamOverlap({
         muted
       />
     </div>
+    <OverlapKey
+      surveyed={surveyed}
+      sequenced={sequenced}
+      both={both}
+      neither={neither}
+    />
+    </>
+  );
+}
+
+/** The zone key, for widths where the names cannot sit inside the figure. */
+function OverlapKey({
+  surveyed,
+  sequenced,
+  both,
+  neither,
+}: {
+  surveyed: number;
+  sequenced: number;
+  both: number;
+  neither: number;
+}) {
+  const rows: [number, string][] = [
+    [surveyed - both, "Surveyed, no genomics"],
+    [both, "Both streams"],
+    [sequenced - both, "Sequenced, never surveyed"],
+    [neither, "Neither stream — unmeasured, not low risk"],
+  ];
+  return (
+    <ul className="mt-3 flex flex-col gap-1 sm:hidden">
+      {rows.map(([count, label]) => (
+        <li key={label} className="flex items-baseline gap-2 text-[11px]">
+          <span className="numeric w-[3ch] shrink-0 text-right text-ink">
+            {format(count)}
+          </span>
+          <span className="text-ink-dim">{label}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -508,7 +548,9 @@ function ZoneLabel({
       >
         {format(count)}
       </div>
-      <div className="mt-1 text-[9px] leading-tight font-medium text-ink sm:text-[11.5px]">
+      {/* Below sm the four zones are too close for an in-figure name; the
+          key beneath carries them instead. */}
+      <div className="mt-1 hidden text-[9px] leading-tight font-medium text-ink sm:block sm:text-[11.5px]">
         {name}
       </div>
       <div className="mt-0.5 hidden text-[10px] leading-tight text-ink-muted sm:block">

@@ -1,12 +1,10 @@
 import Link from "next/link";
 import { HeroField } from "@/components/hero-field";
 import { RegionSearch } from "@/components/region-search";
-import { ValidationHeadline } from "@/components/validation-headline";
-import {
-  CountUp,
-  RegionDotGrid,
-  StreamOverlap,
-} from "@/components/figures";
+import { CountUp, RegionDotGrid } from "@/components/figures";
+import { StreamSequence } from "@/components/stream-sequence";
+import { FindingSequence } from "@/components/finding-sequence";
+import { BudgetLab } from "@/components/budget-lab";
 import { KindTag, num } from "@/components/primitives";
 import { getGaps, getMeta, getValidation } from "@/lib/api";
 
@@ -170,18 +168,65 @@ export default async function Landing() {
         </div>
       </section>
 
-      {/* ========================== Summary sections ====================== */}
+      {/* ===================== A — the two streams ======================== */}
+      {/* Full-bleed: the pinned canvas fills the viewport. */}
+      {gaps ? (
+        <StreamSequence
+          counts={{
+            surveyOnly: gapCounts.get("survey_only") ?? 0,
+            both: gapCounts.get("both_streams") ?? 0,
+            genomicOnly: gapCounts.get("genomic_only") ?? 0,
+            neither: gapCounts.get("no_evidence") ?? 0,
+          }}
+        />
+      ) : (
+        <div className="mx-auto max-w-[1400px] px-4 pt-10 sm:px-6 lg:px-8">
+          <SectionHead
+            eyebrow="Where the streams reach"
+            title="Two surveillance streams, and how little they overlap"
+          />
+          <Fallback
+            href="/gaps"
+            label="The typology needs the API, which did not respond."
+          />
+        </div>
+      )}
+
+      {/* ===================== B — the validated finding ================== */}
+      <div className="pt-16">
+        {validation ? (
+          <FindingSequence data={validation} />
+        ) : (
+          <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
+            <SectionHead
+              eyebrow="What we tested"
+              title="Does targeted sampling beat the obvious rule?"
+            />
+            <Fallback
+              href="/evidence"
+              label="The validation summary needs the API, which did not respond."
+            />
+          </div>
+        )}
+      </div>
+
+      {/* ===================== C — the allocator, then reference ========== */}
       <div className="mx-auto max-w-[1400px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <SectionHead
-          eyebrow="What we tested"
-          title="Does targeted sampling beat the obvious rule?"
+          eyebrow="The core mechanic"
+          title="Where would you send the next 900 tests?"
         />
-        {validation ? (
-          <ValidationHeadline data={validation} />
+        {gaps ? (
+          <BudgetLab
+            regions={gaps.regions.map((region) => ({
+              region_id: region.region_id,
+              gap_type: region.gap_type,
+            }))}
+          />
         ) : (
           <Fallback
-            href="/evidence"
-            label="The validation summary needs the API, which did not respond."
+            href="/sampling"
+            label="The allocator needs the API, which did not respond."
           />
         )}
 
@@ -245,54 +290,6 @@ export default async function Landing() {
             <Fallback
               href="/dashboard"
               label="The counts need the API, which did not respond."
-            />
-          )}
-        </div>
-
-        <div className="mt-12">
-          <SectionHead
-            eyebrow="Where the streams reach"
-            title="Two surveillance streams, and how little they overlap"
-          />
-          {gaps ? (
-            <>
-              <div className="panel px-4 py-6 sm:px-8 sm:py-8">
-                <StreamOverlap
-                  surveyed={
-                    (gapCounts.get("survey_only") ?? 0) +
-                    (gapCounts.get("both_streams") ?? 0)
-                  }
-                  sequenced={
-                    (gapCounts.get("genomic_only") ?? 0) +
-                    (gapCounts.get("both_streams") ?? 0)
-                  }
-                  both={gapCounts.get("both_streams") ?? 0}
-                  neither={gapCounts.get("no_evidence") ?? 0}
-                />
-              </div>
-              <p className="mt-2.5 text-[11.5px] leading-relaxed text-ink-dim">
-                Circle area is proportional to the number of regions and the
-                centre distance is solved so the drawn overlap equals the real
-                intersection — the lens is measured, not drawn to taste. Teal
-                fill marks a prevalence survey; the dot overlay marks genomic
-                sampling, the same encoding the map uses. Scattered marks are the{" "}
-                <span className="numeric text-ink">
-                  {num(gapCounts.get("no_evidence") ?? 0)}
-                </span>{" "}
-                regions neither stream reaches — unmeasured, which is not the
-                same as low risk.{" "}
-                <Link
-                  href="/gaps"
-                  className="transition-quick text-accent hover:text-accent-bright"
-                >
-                  See the full typology →
-                </Link>
-              </p>
-            </>
-          ) : (
-            <Fallback
-              href="/gaps"
-              label="The typology needs the API, which did not respond."
             />
           )}
         </div>

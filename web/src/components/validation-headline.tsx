@@ -208,8 +208,43 @@ export function ValidationHeadline({ data }: { data: ValidationResponse }) {
         </div>
       </div>
 
-      {/* The three limitations, next to the claim rather than in an appendix. */}
-      <div className="mt-2.5 grid grid-cols-1 gap-2.5 lg:grid-cols-3">
+      <Limitations data={data} />
+    </section>
+  );
+}
+
+function Claim({ label, body }: { label: string; body: React.ReactNode }) {
+  return (
+    <div>
+      <span className="label text-ink-dim">{label}</span>
+      <p className="mt-1 text-[11.5px] leading-snug text-ink-muted">{body}</p>
+    </div>
+  );
+}
+
+function Limitation({
+  label,
+  body,
+}: {
+  label: string;
+  body: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-sm border border-signal-low/25 bg-signal-low/[0.04] px-3 py-2.5">
+      <span className="label text-signal-low">{label}</span>
+      <p className="mt-1 text-[11px] leading-snug text-ink-muted">{body}</p>
+    </div>
+  );
+}
+
+/**
+ * The three stated limitations, exported so the pinned sequence can place them
+ * at its final stage without duplicating the text. They travel with the claim
+ * in every rendering — never an appendix, never behind a tab.
+ */
+export function Limitations({ data }: { data: ValidationResponse }) {
+  return (
+    <div className="mt-2.5 grid grid-cols-1 gap-2.5 lg:grid-cols-3">
         <Limitation
           label="Tested on 39 regions"
           body={
@@ -250,30 +285,5 @@ export function ValidationHeadline({ data }: { data: ValidationResponse }) {
           }
         />
       </div>
-    </section>
-  );
-}
-
-function Claim({ label, body }: { label: string; body: React.ReactNode }) {
-  return (
-    <div>
-      <span className="label text-ink-dim">{label}</span>
-      <p className="mt-1 text-[11.5px] leading-snug text-ink-muted">{body}</p>
-    </div>
-  );
-}
-
-function Limitation({
-  label,
-  body,
-}: {
-  label: string;
-  body: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-sm border border-signal-low/25 bg-signal-low/[0.04] px-3 py-2.5">
-      <span className="label text-signal-low">{label}</span>
-      <p className="mt-1 text-[11px] leading-snug text-ink-muted">{body}</p>
-    </div>
   );
 }
