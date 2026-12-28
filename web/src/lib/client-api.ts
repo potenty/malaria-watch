@@ -38,7 +38,7 @@ export async function getAllocation(params: {
     budget: String(params.budget),
     gene: params.gene ?? "pfhrp2",
     strategy: params.strategy ?? "adaptive",
-    objective: params.objective ?? "decision",
+    objective: params.objective ?? "entropy",
   });
   if (params.gap_type) query.set("gap_type", params.gap_type);
   if (params.region_cap) query.set("region_cap", String(params.region_cap));

@@ -12,24 +12,60 @@ import type {
 
 const BUDGETS = [300, 600, 900, 1500, 3000, 6000, 12000];
 
-const OBJECTIVES: { id: SamplingObjective; label: string; blurb: string }[] = [
+interface ObjectiveSpec {
+  id: SamplingObjective;
+  label: string;
+  question: string;
+  blurb: string;
+  bestFor: string;
+  costs: string;
+  validated: string;
+}
+
+/**
+ * The objective is the single most consequential choice on this page, so it is
+ * presented as a question about the programme rather than as a technical knob.
+ * The "validated" line on each is the retrospective holdout result, not a claim.
+ */
+const OBJECTIVES: ObjectiveSpec[] = [
   {
     id: "decision",
-    label: "Resolve the 5% question",
+    label: "Settle the RDT decision",
+    question: "Which regions should switch away from HRP2-only RDTs?",
     blurb:
-      "Maximise expected reduction in the chance of calling a region wrongly against the WHO threshold. The objective aligned with an actual RDT policy decision.",
-  },
-  {
-    id: "variance",
-    label: "Narrow intervals",
-    blurb:
-      "Maximise expected reduction in posterior variance — general-purpose precision, regardless of which decision it serves.",
+      "Maximises expected reduction in the chance of calling a region wrongly against the WHO 5% threshold. Concentrates the budget on regions already close to a confident answer.",
+    bestFor:
+      "Tight budgets, and programmes that must defend a switch decision region by region.",
+    costs:
+      "Leaves wide-open regions untouched, so overall estimates stay poor and it saturates as budget grows.",
+    validated:
+      "Best of the three on held-out threshold accuracy at a 300-sample budget, and it resolves the most regions outright at every budget — but it is overtaken from 900 samples upward.",
   },
   {
     id: "entropy",
-    label: "Maximise information (bits)",
+    label: "Learn the most overall",
+    question: "Where is our picture of deletion spread weakest?",
     blurb:
-      "Maximise expected reduction in differential entropy. Closest to a pure information-theoretic reading of 'learn the most'.",
+      "Maximises expected reduction in differential entropy. Spreads across more regions than the decision objective, buying breadth rather than depth.",
+    bestFor:
+      "Larger budgets, and programmes building a baseline picture rather than defending one decision.",
+    costs:
+      "Resolves fewer individual regions outright, so no single region's answer is nailed down as firmly.",
+    validated:
+      "Lowest held-out threshold-error rate at the 900-sample primary endpoint, and the pre-registered rule selected it as the default. Its margin over the decision objective widens as budget grows.",
+  },
+  {
+    id: "variance",
+    label: "Tighten every estimate",
+    question: "How precise are our prevalence estimates?",
+    blurb:
+      "Maximises expected reduction in posterior variance — general-purpose precision, regardless of which decision it serves.",
+    bestFor:
+      "Producing numbers others will reuse: reports, models, cross-region comparison.",
+    costs:
+      "Optimises precision rather than the decision, so it can spend heavily refining regions whose answer was never in doubt.",
+    validated:
+      "Best on held-out estimation error and interval width, and second on threshold accuracy. The strongest choice when the output is an estimate rather than a decision.",
   },
 ];
 
@@ -124,6 +160,7 @@ export function SamplingEngine({ initial }: { initial: AllocationResponse }) {
     : false;
 
   const objectiveInfo = OBJECTIVES.find((o) => o.id === objective)!;
+  const defaultObjective: SamplingObjective = "entropy";
 
   return (
     <>
@@ -135,6 +172,86 @@ export function SamplingEngine({ initial }: { initial: AllocationResponse }) {
           outcomes, and no sampling described here has taken place.
         </p>
       </div>
+
+      {/* The objective comes before the budget: it is the choice that decides
+          which allocation is "best", and burying it in a default would hide the
+          platform's central finding. */}
+      <Panel
+        title="What is this budget for?"
+        subtitle="The objective decides which allocation is best. There is no neutral default — the holdout showed a different winner for each."
+        className="panel-interactive mb-5"
+        action={<KindTag kind="projection" />}
+      >
+        <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-3">
+          {OBJECTIVES.map((option) => {
+            const active = objective === option.id;
+            return (
+              <button
+                key={option.id}
+                onClick={() => setObjective(option.id)}
+                aria-pressed={active}
+                className={`transition-quick rounded-sm border px-3 py-2.5 text-left ${
+                  active
+                    ? "border-accent/55 bg-accent/10"
+                    : "border-hairline bg-panel-raised/25 hover:border-hairline-strong hover:bg-panel-raised/50"
+                }`}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <span
+                    className={`text-[12.5px] ${active ? "text-accent" : "text-ink"}`}
+                  >
+                    {option.label}
+                  </span>
+                  {option.id === defaultObjective && (
+                    <span className="label shrink-0 text-ink-muted">
+                      validated default
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-[11px] leading-snug text-ink-dim">
+                  {option.question}
+                </p>
+                <dl className="mt-2 space-y-1 border-t border-hairline pt-1.5">
+                  <div>
+                    <dt className="label">Best for</dt>
+                    <dd className="text-[10.5px] leading-snug text-ink-muted">
+                      {option.bestFor}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="label">Trade-off</dt>
+                    <dd className="text-[10.5px] leading-snug text-ink-muted">
+                      {option.costs}
+                    </dd>
+                  </div>
+                </dl>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-3 rounded-sm border border-accent/25 bg-accent/5 px-3 py-2.5">
+          <span className="label text-accent">
+            What the holdout found about this choice
+          </span>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-ink-dim">
+            {objectiveInfo.validated}
+          </p>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-ink-muted">
+            Three objectives, three different winners: the information objective
+            makes the fewest wrong threshold calls, the variance objective gives
+            the most precise estimates, and the decision objective resolves the
+            most regions outright. No allocation is best in general — which is
+            why this is a question and not a setting.{" "}
+            <Link
+              href="/evidence"
+              className="transition-quick text-accent hover:text-accent-bright"
+            >
+              See the evidence →
+            </Link>
+          </p>
+        </div>
+      </Panel>
 
       <Panel
         title="Sampling budget"
@@ -159,28 +276,7 @@ export function SamplingEngine({ initial }: { initial: AllocationResponse }) {
           ))}
         </div>
 
-        <div className="mt-4 border-t border-hairline pt-3">
-          <span className="label">Optimisation objective</span>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {OBJECTIVES.map((o) => (
-              <button
-                key={o.id}
-                onClick={() => setObjective(o.id)}
-                aria-pressed={objective === o.id}
-                className={`transition-quick rounded-sm border px-2.5 py-1 text-[11.5px] ${
-                  objective === o.id
-                    ? "border-accent/50 bg-accent/10 text-accent"
-                    : "border-hairline text-ink-dim hover:border-hairline-strong hover:text-ink"
-                }`}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-          <p className="mt-2 text-[11px] leading-snug text-ink-muted">
-            {objectiveInfo.blurb}
-          </p>
-        </div>
+
       </Panel>
 
       <Panel

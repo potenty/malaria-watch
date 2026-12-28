@@ -383,7 +383,7 @@ def sampling_allocate(
     budget: int = Query(500, ge=0, le=50_000),
     gene: Gene = "pfhrp2",
     strategy: SamplingStrategy = "adaptive",
-    objective: SamplingObjective = "decision",
+    objective: SamplingObjective = "entropy",
     country: str | None = None,
     gap_type: str | None = None,
     min_batch: int | None = Query(None, ge=1, le=5_000),
@@ -416,6 +416,27 @@ def scenarios_compare(configs: list[ScenarioConfig]) -> ScenarioComparison:
     if len(configs) > 6:
         raise HTTPException(status_code=422, detail="At most six scenarios per request")
     return sampling_api.build_scenarios(configs)
+
+
+@app.get("/api/validation", tags=["validation"])
+def validation() -> dict:
+    """Recorded outputs of the pre-registered retrospective validation.
+
+    Returned verbatim from `data/processed/validation.json`. No figure here is
+    computed at request time, and if the experiment has not been run the
+    response says so instead of returning placeholders.
+    """
+    artefact = store.validation
+    if not artefact:
+        return {
+            "available": False,
+            "message": (
+                "The retrospective validation has not been run in this "
+                "deployment. No results are shown because none exist."
+            ),
+            "preregistration": "docs/PREREGISTRATION.md",
+        }
+    return {"available": True, **artefact}
 
 
 @app.get("/api/alerts", response_model=list[Alert])

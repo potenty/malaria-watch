@@ -320,6 +320,10 @@ function Console({
   const [gapFilter, setGapFilter] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [movement, setMovement] = useState<Record<string, number>>({});
+  // "priority" ranks by surveillance need, which deliberately demotes regions
+  // whose posterior already answers the question. "signal" ranks by the
+  // deletion evidence itself, so the known hotspots stay findable.
+  const [rankBy, setRankBy] = useState<"priority" | "signal">("priority");
   const lastRanks = useRef<Map<string, number>>(new Map());
 
   const byId = useMemo(
@@ -398,9 +402,20 @@ function Console({
     lastRanks.current = next;
   }, [gaps]);
 
-  const visible = gapFilter
+  const filtered = gapFilter
     ? gaps.regions.filter((r) => r.gap_type === gapFilter)
     : gaps.regions;
+  const signalOf = (region: GapRegion) =>
+    region.components.find((c) => c.key === "signal")?.value ?? -1;
+  const visible =
+    rankBy === "signal"
+      ? [...filtered]
+          .filter((region) => signalOf(region) >= 0)
+          .sort(
+            (a, b) =>
+              signalOf(b) - signalOf(a) || b.priority_score - a.priority_score,
+          )
+      : filtered;
   const shown = visible.slice(0, 25);
   const flipRef = useFlip(shown.map((r) => r.region_id));
 
@@ -706,11 +721,15 @@ function Console({
       <div className="space-y-4">
         <Reveal delay={90}>
           <Panel
-            title="Surveillance priority"
+            title={
+              rankBy === "priority" ? "Surveillance priority" : "Highest deletion signal"
+            }
             subtitle={
               gapFilter
                 ? `${visible.length} regions · filtered`
-                : `${gaps.regions.length} regions ranked`
+                : rankBy === "priority"
+                  ? `${gaps.regions.length} regions by surveillance need`
+                  : `${visible.length} regions by P(prevalence > 5%)`
             }
             className="panel-interactive"
             action={
@@ -727,6 +746,57 @@ function Console({
               </div>
             }
           >
+            <div className="mb-2.5 flex rounded-sm border border-hairline p-0.5">
+              {(
+                [
+                  ["priority", "Surveillance need"],
+                  ["signal", "Deletion signal"],
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  onClick={() => setRankBy(mode)}
+                  aria-pressed={rankBy === mode}
+                  className={`transition-quick flex-1 rounded-[3px] px-2 py-1 text-[11px] ${
+                    rankBy === mode
+                      ? "bg-accent/15 text-accent"
+                      : "text-ink-dim hover:text-ink"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {rankBy === "priority" ? (
+              <p className="mb-2.5 rounded-sm border border-hairline bg-panel-raised/40 px-2.5 py-2 text-[10.5px] leading-snug text-ink-muted">
+                <span className="text-ink-dim">
+                  Already-resolved regions rank low: the decision there is made.
+                </span>{" "}
+                A region with a firm high estimate — Loreto, Djibouti, Oromiya —
+                needs no further surveillance to know it has a problem, so more
+                sampling there buys little. This ranks where evidence is
+                <span className="text-ink-dim"> missing</span>, not where
+                deletions are worst. Switch to{" "}
+                <button
+                  onClick={() => setRankBy("signal")}
+                  className="text-accent underline underline-offset-2"
+                >
+                  Deletion signal
+                </button>{" "}
+                for the hotspots.
+              </p>
+            ) : (
+              <p className="mb-2.5 rounded-sm border border-signal-low/30 bg-signal-low/5 px-2.5 py-2 text-[10.5px] leading-snug text-ink-muted">
+                <span className="text-signal-low">
+                  Ranked by the deletion evidence itself, not by surveillance need.
+                </span>{" "}
+                These are the regions where pfhrp2 deletion is most firmly
+                established. A high rank here is a reason to act on diagnostics,
+                not a reason to sample more.
+              </p>
+            )}
+
             <div
               ref={flipRef}
               className="space-y-1.5"

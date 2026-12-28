@@ -25,6 +25,13 @@ from .models import (  # noqa: E402
 )
 from .store import store  # noqa: E402
 
+DEFAULT_OBJECTIVE_NOTE = (
+    "The default objective is 'entropy'. It was not chosen on judgement: the "
+    "pre-registered retrospective validation selected it by a rule fixed before "
+    "the experiment ran, because it produced the lowest held-out threshold-error "
+    "rate at the primary budget. See docs/PREREGISTRATION.md and /api/validation."
+)
+
 ASSUMPTIONS = [
     "Additional samples are assumed to be drawn from the same population as the existing "
     "evidence in that region, with the same assay performance.",
@@ -43,6 +50,7 @@ ASSUMPTIONS = [
 ]
 
 CAVEATS = [
+    DEFAULT_OBJECTIVE_NOTE,
     "These are model-based expectations under the assumptions above, not predictions of "
     "field outcomes. Actual yield depends on case availability, consent, assay success "
     "and logistics, none of which are modelled.",

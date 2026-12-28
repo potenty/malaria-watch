@@ -251,6 +251,31 @@ export function GapExplorer({ initial }: { initial: GapsResponse }) {
             </div>
           }
         >
+          {/* Stated wherever the priority list appears: the demotion of
+              well-measured hotspots is the intended behaviour, not a fault. */}
+          <div className="mb-3 rounded-sm border border-hairline bg-panel-raised/40 px-3 py-2.5">
+            <span className="label">Why the known hotspots are not at the top</span>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-ink-dim">
+              <span className="text-ink">
+                Already-resolved regions rank low: the decision there is made.
+              </span>{" "}
+              Loreto, Djibouti and Oromiya carry firm, high deletion estimates, so
+              further surveillance would not change what is known or what should be
+              done. This list ranks where the evidence is{" "}
+              <span className="text-ink">missing or undecided</span>, not where
+              deletions are most prevalent. The decision-uncertainty component is
+              what demotes them, and its contribution is shown in every
+              derivation below. For prevalence ranking instead, see the{" "}
+              <Link
+                href="/regions"
+                className="text-accent underline underline-offset-2"
+              >
+                region explorer
+              </Link>{" "}
+              or the dashboard&apos;s deletion-signal view.
+            </p>
+          </div>
+
           <div className="max-h-[1100px] space-y-1.5 overflow-y-auto pr-1">
             {rows.slice(0, 60).map((region) => {
               const open = expanded === region.region_id;

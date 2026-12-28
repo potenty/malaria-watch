@@ -79,6 +79,16 @@ class Store:
         return pd.read_parquet(self.processed / "gap_components.parquet")
 
     @cached_property
+    def validation(self) -> dict:
+        """Recorded validation outputs. The Evidence Center displays only this
+        artefact and computes nothing: if the experiment has not been run, the
+        page says so rather than inventing figures."""
+        path = self.processed / "validation.json"
+        if not path.exists():
+            return {}
+        return json.loads(path.read_text())
+
+    @cached_property
     def adjacency(self) -> dict[str, list[str]]:
         """Admin-1 shared-border graph, used for the neighbourhood component."""
         return json.loads((self.processed / "adjacency.json").read_text())

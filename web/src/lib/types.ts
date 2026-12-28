@@ -375,3 +375,87 @@ export interface ScenarioComparison {
   tradeoffs: string[];
   caveats: string[];
 }
+
+// --- validation ------------------------------------------------------------
+
+export interface ValidationComparison {
+  strategy: string;
+  comparator: string;
+  metric: string;
+  budget: number;
+  mean_difference: number;
+  ci_lower: number;
+  ci_upper: number;
+  favours_strategy: boolean;
+  strategy_mean: number;
+  comparator_mean: number;
+  note?: string;
+}
+
+export interface ValidationSummaryRow {
+  budget: number;
+  strategy: string;
+  label: string;
+  seeds: number;
+  decision_error_rate: number;
+  decision_error_rate_sd: number;
+  estimation_error: number;
+  estimation_error_sd: number;
+  mean_ci_width: number;
+  mean_ci_width_sd: number;
+  regions_newly_resolved: number;
+  regions_newly_resolved_sd: number;
+  regions_sampled: number;
+  samples_allocated: number;
+}
+
+export interface ValidationCriterion {
+  id: string;
+  statement: string;
+  fired: boolean;
+  evidence: Record<string, unknown>;
+  consequence: string;
+}
+
+export interface ValidationUniverseRegion {
+  region_id: string;
+  country: string;
+  admin1: string;
+  n_surveys: number;
+  n_tests: number;
+  full_data_posterior_mean: number;
+  full_data_above_threshold: boolean;
+  full_data_resolved_at_95: boolean;
+}
+
+export interface ValidationResponse {
+  available: boolean;
+  message?: string;
+  generated_at?: string;
+  git_commit?: string;
+  preregistration?: string;
+  gene?: Gene;
+  parameters?: Record<string, number | number[]>;
+  universe?: {
+    n_regions: number;
+    n_surveys: number;
+    n_tests: number;
+    n_countries: number;
+    n_above_threshold: number;
+    n_resolved_at_95: number;
+    regions: ValidationUniverseRegion[];
+  };
+  summary?: ValidationSummaryRow[];
+  comparisons?: ValidationComparison[];
+  criteria?: ValidationCriterion[];
+  metric_winners?: Record<string, string>;
+  exploratory_budget_trend?: ValidationComparison[];
+  exploratory_warning?: string;
+  decision?: {
+    qualifying_objectives: string[];
+    default_objective: string;
+    default_is_validated: boolean;
+    rule: string;
+  };
+  limitations?: string[];
+}

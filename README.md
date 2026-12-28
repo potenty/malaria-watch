@@ -17,9 +17,24 @@ Built for the Hack the Cure hackathon.
 
 ## Status
 
-**Phases 1–4 complete.** The pipeline, API, application, gap prioritisation and adaptive sampling
-engine are built and running on real data. Phase 5 (retrospective validation) is specified but not
-implemented; its page states what it will do and deliberately shows no numbers.
+**Phases 1–5 complete.** The pipeline, API, application, gap prioritisation, adaptive sampling
+engine and retrospective validation are built and running on real data.
+
+The validation was **pre-registered before any experiment code was written** — the git history
+shows the plan committed ahead of the implementation — with six falsification criteria fixed in
+advance. None fired. All three adaptive objectives beat random and prevalence-proportional
+allocation on held-out real survey results, and the direction holds excluding the most
+data-rich region, across ICC 0/0.05/0.10, across recency half-lives 5/10/20, and when scoring
+only regions the full data resolves.
+
+Two findings the plan did not anticipate, both reported rather than smoothed over. The
+pre-registered rule selected the **information** objective as the default, not the objective that
+explicitly optimises the 5% threshold question. And **prevalence-proportional allocation, which
+looked strong under model-based expectations, is the worst strategy on held-out threshold
+accuracy — worse than random.** That reversal is the reason the expectations needed validating.
+
+Because three objectives win three different metrics, the choice of objective is presented to the
+user as an explicit question about their programme rather than hidden in a default.
 
 | Built | |
 |---|---|

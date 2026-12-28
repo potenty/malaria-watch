@@ -55,14 +55,14 @@ export async function getDefaultScenarios() {
         budget: 1500,
         gene: "pfhrp2",
         strategy: "adaptive",
-        objective: "decision",
+        objective: "entropy",
       },
       {
         name: "Random baseline",
         budget: 1500,
         gene: "pfhrp2",
         strategy: "random",
-        objective: "decision",
+        objective: "entropy",
       },
     ]),
     next: { revalidate: 300 },
@@ -70,3 +70,6 @@ export async function getDefaultScenarios() {
   if (!res.ok) throw new Error(`Scenarios failed: ${res.status}`);
   return res.json() as Promise<import("./types").ScenarioComparison>;
 }
+
+export const getValidation = () =>
+  get<import("./types").ValidationResponse>("/api/validation");
