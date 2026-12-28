@@ -16,7 +16,7 @@ const NAV = [
   { href: "/evidence", label: "Does it work?" },
   { href: "/gaps", label: "Gaps" },
   { href: "/sampling", label: "Sampling" },
-  { href: "/regions", label: "Evidence" },
+  { href: "/regions", label: "Regions" },
 ];
 
 export default function Hero() {
