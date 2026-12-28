@@ -10,7 +10,7 @@ export default async function GapsPage() {
   const gaps = await getGaps("pfhrp2");
 
   return (
-    <div className="mx-auto max-w-[1400px] px-5 py-6 lg:px-8">
+    <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-5 sm:py-6 lg:px-8">
       <header className="mb-5">
         <h1 className="text-[20px] font-semibold tracking-tight text-ink">
           Surveillance gap identification

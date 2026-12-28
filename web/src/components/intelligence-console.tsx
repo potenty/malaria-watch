@@ -425,6 +425,16 @@ function Console({
   );
   const neighbourSet = useMemo(() => new Set(neighbours), [neighbours]);
 
+  // A fixed 430px map leaves almost nothing on a phone; measure once and adapt.
+  const [mapHeight, setMapHeight] = useState(430);
+  useEffect(() => {
+    const update = () =>
+      setMapHeight(window.innerWidth < 640 ? 300 : window.innerWidth < 1280 ? 380 : 430);
+    update();
+    window.addEventListener("resize", update, { passive: true });
+    return () => window.removeEventListener("resize", update);
+  }, []);
+
   const isolateOverlay: IsolateOverlay | null = useMemo(() => {
     if (!isolated) return null;
     const definition = definitions.get(isolated);
@@ -487,9 +497,9 @@ function Console({
   const movedCount = Object.keys(movement).length;
 
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)_320px]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-[300px_minmax(0,1fr)_320px]">
       {/* Controls */}
-      <div className="space-y-4">
+      <div className="space-y-4 lg:order-2 xl:order-none">
         <Reveal>
           <Panel
             title="Priority weighting"
@@ -576,7 +586,7 @@ function Console({
       </div>
 
       {/* Map */}
-      <div className="space-y-4">
+      <div className="space-y-4 lg:col-span-2 xl:col-span-1 xl:order-none">
         <Reveal delay={30}>
           <Panel
             title={isolateOverlay ? `Isolated: ${isolateOverlay.label}` : layer.title}
@@ -644,7 +654,7 @@ function Console({
                   showTip(null);
                 }
               }}
-              height={430}
+              height={mapHeight}
             />
 
             {focused && neighbours.length > 0 && (
@@ -718,7 +728,7 @@ function Console({
       </div>
 
       {/* Ranking */}
-      <div className="space-y-4">
+      <div className="space-y-4 lg:order-3 xl:order-none">
         <Reveal delay={90}>
           <Panel
             title={

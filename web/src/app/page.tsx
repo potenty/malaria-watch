@@ -3,6 +3,7 @@ import { IntelligenceConsole } from "@/components/intelligence-console";
 import { Counter, EvidenceBadge, Panel, num, pct } from "@/components/primitives";
 import { IntervalBar } from "@/components/visuals";
 import { Reveal } from "@/components/linked-hover";
+import { ValidationHeadline } from "@/components/validation-headline";
 import {
   getAlerts,
   getGaps,
@@ -10,6 +11,7 @@ import {
   getLayer,
   getMeta,
   getRegions,
+  getValidation,
 } from "@/lib/api";
 
 // Rendered at request time, not build time. These pages read the API, and a
@@ -24,14 +26,16 @@ const SEVERITY_STYLE = {
 } as const;
 
 export default async function Dashboard() {
-  const [meta, geometry, layer, alerts, regions, gaps] = await Promise.all([
-    getMeta(),
-    getGeometry(),
-    getLayer("gap_type"),
-    getAlerts(8),
-    getRegions("pfhrp2"),
-    getGaps("pfhrp2"),
-  ]);
+  const [meta, geometry, layer, alerts, regions, gaps, validation] =
+    await Promise.all([
+      getMeta(),
+      getGeometry(),
+      getLayer("gap_type"),
+      getAlerts(8),
+      getRegions("pfhrp2"),
+      getGaps("pfhrp2"),
+      getValidation(),
+    ]);
 
   const ranked = regions
     .filter((r) => r.estimate?.posterior_mean != null)
@@ -47,7 +51,7 @@ export default async function Dashboard() {
     (meta.total_uncallable_calls.pfhrp2 + meta.total_callable_calls.pfhrp2);
 
   return (
-    <div className="mx-auto max-w-[1400px] px-5 py-6 lg:px-8">
+    <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-5 sm:py-6 lg:px-8">
       <header className="mb-6">
         <h1 className="text-[20px] font-semibold tracking-tight text-ink">
           Global surveillance intelligence
@@ -60,6 +64,8 @@ export default async function Dashboard() {
           callability, never prevalence.
         </p>
       </header>
+
+      <ValidationHeadline data={validation} />
 
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Counter

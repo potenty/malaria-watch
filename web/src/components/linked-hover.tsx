@@ -110,6 +110,18 @@ export function LinkedHoverProvider({ children }: { children: ReactNode }) {
     const content = contentRef.current;
     if (!node || !content) return;
 
+    // On a touch screen there is no pointer to move away, so a cursor tooltip
+    // would stick and cover the content it describes. The side panel carries
+    // the same information there.
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(hover: none)").matches
+    ) {
+      node.dataset.shown = "false";
+      visible.current = false;
+      return;
+    }
+
     if (!payload) {
       visible.current = false;
       node.dataset.shown = "false";

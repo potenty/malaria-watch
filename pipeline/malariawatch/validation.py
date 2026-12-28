@@ -40,6 +40,9 @@ STRATEGIES: tuple[tuple[str, str], ...] = (
     ("uniform", ""),
 )
 
+# Fixed, order-stable index per strategy, used to key RNG streams.
+STRATEGY_INDEX = {name: index for index, (name, _) in enumerate(STRATEGIES)}
+
 STRATEGY_LABELS = {
     "adaptive_decision": "Adaptive — resolve the 5% question",
     "adaptive_variance": "Adaptive — narrow intervals",
@@ -278,7 +281,12 @@ def run_replicate(
 
         # Reveal with a strategy-specific stream so allocations are scored on
         # independent draws, then score every region in the universe.
-        reveal_rng = np.random.default_rng([seed, abs(hash(name)) % (2**31)])
+        #
+        # The stream is keyed by the strategy's FIXED INDEX, never by hash():
+        # Python randomises string hashing per process, so hash() here made the
+        # whole experiment unreproducible across runs and silently changed which
+        # objective the decision rule selected.
+        reveal_rng = np.random.default_rng([seed, STRATEGY_INDEX[name]])
         errors = 0
         abs_error = 0.0
         ci_width = 0.0

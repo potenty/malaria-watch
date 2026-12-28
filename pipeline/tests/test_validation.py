@@ -276,3 +276,43 @@ def test_preregistered_parameters_are_unchanged():
     assert validation.MIN_SURVEYS_PER_REGION == 2
     assert validation.BOOTSTRAP_RESAMPLES == 10_000
     assert len(validation.STRATEGIES) == 7
+
+
+def test_replicate_is_reproducible_across_processes():
+    """Guards a bug that silently changed the headline result.
+
+    The reveal RNG was once keyed by `hash(strategy_name)`. Python randomises
+    string hashing per process, so re-running the experiment produced different
+    held-out draws and selected a different default objective. The stream must
+    be keyed by a fixed index instead.
+    """
+    import subprocess
+    import sys
+
+    script = (
+        "import pandas as pd;"
+        "from malariawatch import validation as V;"
+        "s=pd.read_parquet('../data/processed/surveys.parquet');"
+        "r=pd.read_parquet('../data/processed/regions.parquet');"
+        "u=V.build_universe(s,r);t=V.ground_truth(u);"
+        "rows=V.run_replicate(u,t,3,900);"
+        "print(round(sum(x['decision_error_rate'] for x in rows),10))"
+    )
+    outputs = set()
+    for hash_seed in ("0", "1", "random"):
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            capture_output=True,
+            text=True,
+            env={"PYTHONHASHSEED": hash_seed, "PATH": "/usr/bin:/bin"},
+        )
+        assert result.returncode == 0, result.stderr
+        outputs.add(result.stdout.strip())
+    assert len(outputs) == 1, f"not reproducible across hash seeds: {outputs}"
+
+
+def test_strategy_index_is_stable_and_complete():
+    assert set(validation.STRATEGY_INDEX) == {n for n, _ in validation.STRATEGIES}
+    assert sorted(validation.STRATEGY_INDEX.values()) == list(
+        range(len(validation.STRATEGIES))
+    )

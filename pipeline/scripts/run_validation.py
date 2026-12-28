@@ -303,6 +303,21 @@ def main() -> None:
                 "note": "exploratory, not pre-registered",
             }
         )
+        # Baseline against baseline: is the intuitive "sample where prevalence
+        # is highest" heuristic actually worse than allocating at random? Not
+        # pre-registered - the plan only compared adaptive against baselines.
+        exploratory.append(
+            {
+                **compare(
+                    main_frame,
+                    budget,
+                    "random",
+                    "prevalence_proportional",
+                    "decision_error_rate",
+                ),
+                "note": "exploratory, not pre-registered",
+            }
+        )
 
     artefact = {
         "generated_at": datetime.now(timezone.utc).isoformat(),

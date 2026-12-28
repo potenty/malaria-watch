@@ -29,9 +29,17 @@ only regions the full data resolves.
 
 Two findings the plan did not anticipate, both reported rather than smoothed over. The
 pre-registered rule selected the **information** objective as the default, not the objective that
-explicitly optimises the 5% threshold question. And **prevalence-proportional allocation, which
-looked strong under model-based expectations, is the worst strategy on held-out threshold
-accuracy — worse than random.** That reversal is the reason the expectations needed validating.
+explicitly optimises the 5% threshold question. And **prevalence-proportional allocation — the
+intuitive "sample where malaria is worst" rule — performs worse than allocating at random** on
+held-out data: 0.1614 against 0.1553 decision-error, a paired difference of +0.0062 [+0.0019,
++0.0104]. That reversal of Phase 4's model-based expectations is the project's headline finding
+and is stated on the landing page, not buried in the Evidence tab. The baseline-against-baseline
+comparison was not pre-registered and is labelled exploratory wherever it appears.
+
+Three limitations are shown beside the claim rather than in an appendix: the holdout covers only
+the 39 regions with two or more usable surveys, "truth" is the full-data posterior rather than an
+independent measurement, and with 39 regions one reclassification moves the primary endpoint by
+2.6 percentage points.
 
 Because three objectives win three different metrics, the choice of objective is presented to the
 user as an explicit question about their programme rather than hidden in a default.
